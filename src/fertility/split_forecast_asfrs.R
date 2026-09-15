@@ -39,8 +39,8 @@ source("./src/fertility/QOSplit.R")
 
 # constants specific to this analysis
 cnst <- within(list(), {
-  age_groups = c(15, 20, 25, 30, 35, 40, 45)
-  age_widths = c(5, 5, 5, 5, 5, 5, 5)
+  age_groups <- c(15, 20, 25, 30, 35, 40, 45)
+  age_widths <- c(5, 5, 5, 5, 5, 5, 5)
 })
 
 # Load forecast ASFRs -----------------------------------------------------
@@ -57,14 +57,12 @@ test_5 <-
 
 # Split test data
 test_1 <-
-  QOSplit(Fx = test_5,
-          L = cnst$age_groups,
-          AgeInt = cnst$age_widths)
+  QOSplit(Fx = test_5, L = cnst$age_groups, AgeInt = cnst$age_widths)
 
 # check results by aggregating age-groups again
 test_1 <-
   test_1 %>%
-  mutate(Age_group = floor(Age/5) * 5) %>%
+  mutate(Age_group = floor(Age / 5) * 5) %>%
   group_by(Age_group) %>%
   summarise(ASFR = mean(ASFR))
 
@@ -72,14 +70,16 @@ test_1 <-
 asfrs_1 <-
   asfrs_5 %>%
   group_by(h, sim) %>%
-  group_modify(~ {
-    QOSplit(
-      Fx = .x$asfr,
-      L = cnst$age_groups,
-      AgeInt = cnst$age_widths
-    ) %>%
-      rename(age = Age, asfr = ASFR)
-  }) %>%
+  group_modify(
+    ~ {
+      QOSplit(
+        Fx = .x$asfr,
+        L = cnst$age_groups,
+        AgeInt = cnst$age_widths
+      ) %>%
+        rename(age = Age, asfr = ASFR)
+    }
+  ) %>%
   ungroup()
 
 asfrs_1 |>
@@ -92,4 +92,3 @@ asfrs_1 |>
 
 # export results of analysis
 write_csv(asfrs_1, file = paths$output$forecast_asfrs_1)
-

@@ -26,15 +26,15 @@ config <- read_yaml("./cfg/config.yaml")
 
 # constants specific to this analysis
 cnst <- within(list(), {
-  asfr_scaler = 1e-3
-  age_groups = c(15, 20, 25, 30, 35, 40, 45)
+  asfr_scaler <- 1e-3
+  age_groups <- c(15, 20, 25, 30, 35, 40, 45)
 })
 
 # Load Finnish ASFRs -------------------------------------------------------
 
 asfrs_input <-
   read_csv(paths$input$asfrs_input) |>
-  mutate(asfr = asfr*cnst$asfr_scaler)
+  mutate(asfr = asfr * cnst$asfr_scaler)
 
 # select jumpoff-ASFRs
 jumpoff_asfrs <-
@@ -64,41 +64,49 @@ target_asfrs <-
 
 # predict trajectory towards the target ASFRs
 trajectory <-
-  PredictTrajectoryToTargetASFRs(forecast_definition, target_asfrs$optimized_target_asfrs)
+  PredictTrajectoryToTargetASFRs(
+    forecast_definition,
+    target_asfrs$optimized_target_asfrs
+  )
 
 # make the forecast simulations
 sim_asfrs <-
-  SampleRandomWalkASFRs(forecast_definition, trajectory,
-                        nsim = config$simulations$nsim)
+  SampleRandomWalkASFRs(
+    forecast_definition,
+    trajectory,
+    nsim = config$simulations$nsim
+  )
 
 sim_asfrs <-
   sim_asfrs %>%
   array2DF() %>%
   rename(asfr = Value) %>%
-  mutate(sim = as.numeric(sim),
-         h = as.numeric(h))
+  mutate(sim = as.numeric(sim), h = as.numeric(h))
 
 # Plot ASFR forecasts together with observed ASFR --------------------------
 
 # Prepare data for plotting
 sim_asfrs_plot <-
   sim_asfrs %>%
-  mutate(year = h + config$forecast$jumpoff,
-         model = "PPS",
-         age = case_when(age == 15 ~ "15 - 19",
-                         age == 20 ~ "20 - 24",
-                         age == 25 ~ "25 - 29",
-                         age == 30 ~ "30 - 34",
-                         age == 35 ~ "35 - 39",
-                         age == 40 ~ "40 - 44",
-                         age == 45 ~ "45 - 49")) %>%
+  mutate(
+    year = h + config$forecast$jumpoff,
+    model = "PPS",
+    age = case_when(
+      age == 15 ~ "15 - 19",
+      age == 20 ~ "20 - 24",
+      age == 25 ~ "25 - 29",
+      age == 30 ~ "30 - 34",
+      age == 35 ~ "35 - 39",
+      age == 40 ~ "40 - 44",
+      age == 45 ~ "45 - 49"
+    )
+  ) %>%
   select(-c(h)) %>%
   relocate(year, age, model, sim, asfr)
 
 obs_asfrs <-
   asfrs_input %>%
-  mutate(model = "observed",
-         sim = NA) %>%
+  mutate(model = "observed", sim = NA) %>%
   relocate(year, age, model, sim, asfr)
 
 asfrs_plot <- rbind(obs_asfrs, sim_asfrs_plot)
@@ -115,7 +123,7 @@ plot_asfrs_forecast_obs <-
     data = subset(asfrs_plot, model == "observed"),
     size = 0.2
   ) +
-  facet_wrap(~ age, nrow = 4) +
+  facet_wrap(~age, nrow = 4) +
   geom_vline(
     xintercept = 2025,
     color = "darkgrey",
