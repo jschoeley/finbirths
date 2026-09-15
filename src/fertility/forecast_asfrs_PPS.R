@@ -26,13 +26,15 @@ config <- read_yaml("./cfg/config.yaml")
 
 # constants specific to this analysis
 cnst <- within(list(), {
+  asfr_scaler = 1e-3
   age_groups = c(15, 20, 25, 30, 35, 40, 45)
 })
 
 # Load Finnish ASFRs -------------------------------------------------------
 
 asfrs_input <-
-  read_csv(paths$input$asfrs_input)
+  read_csv(paths$input$asfrs_input) |>
+  mutate(asfr = asfr*cnst$asfr_scaler)
 
 # select jumpoff-ASFRs
 jumpoff_asfrs <-
@@ -58,11 +60,11 @@ forecast_definition <-
 
 # predict target ASFRs
 target_asfrs <-
-  PredictTargetASFRs(forecast_definition)$optimized_target_asfrs
+  PredictTargetASFRs(forecast_definition)
 
 # predict trajectory towards the target ASFRs
 trajectory <-
-  PredictTrajectoryToTargetASFRs(forecast_definition, target_asfrs)
+  PredictTrajectoryToTargetASFRs(forecast_definition, target_asfrs$optimized_target_asfrs)
 
 # make the forecast simulations
 sim_asfrs <-
