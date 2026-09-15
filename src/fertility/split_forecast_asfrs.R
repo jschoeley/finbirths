@@ -19,6 +19,7 @@ library(yaml)
 library(readr)
 library(dplyr)
 library(quadprog)
+library(ggplot2)
 
 # Constants ---------------------------------------------------------------
 
@@ -80,6 +81,12 @@ asfrs_1 <-
       rename(age = Age, asfr = ASFR)
   }) %>%
   ungroup()
+
+asfrs_1 |>
+  filter(h %in% c(1, 10, 20), sim %in% 1:200) |>
+  ggplot() +
+  geom_line(aes(x = age, y = asfr, group = sim), alpha = 0.1) +
+  facet_wrap(~h)
 
 # Export ------------------------------------------------------------------
 
