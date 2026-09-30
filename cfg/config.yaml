@@ -11,6 +11,7 @@ forecast:
   timestep_of_target_year: 25
 simulations:
   nsim: 2000
+  seed: 202608
 # figure specifications
 figspec:
   dimensions: { width: 180 }

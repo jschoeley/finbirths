@@ -16,7 +16,8 @@ cran <- c(
   "ggplot2",
   "svglite",
   "pxweb",
-  "quadprog"
+  "quadprog",
+  "StMoMo"
 )
 
 # define packages to install from github
