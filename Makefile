@@ -17,8 +17,10 @@ tmp/download.done: tmp/dependencies.done
 	touch $@
 
 tmp/forecast_mortality.done: tmp/download.done cfg/config.yaml \
-		src/mortality/forecast_asdr_LC.R
+		src/mortality/forecast_asdr_LC.R \
+		src/mortality/plot_forecast_asdr.R
 	$(R) src/mortality/forecast_asdr_LC.R
+	$(R) src/mortality/plot_forecast_asdr.R
 	touch $@
 
 tmp/fertility-forecast.done: tmp/download.done tmp/dependencies.done
