@@ -12,6 +12,11 @@ forecast:
 simulations:
   nsim: 2000
   seed: 202608
+migration:
+  shock_z: 3
+  onset_interval: 20
+  shock_duration: 2
+  ar_bound: 0.99
 # figure specifications
 figspec:
   dimensions: { width: 180 }

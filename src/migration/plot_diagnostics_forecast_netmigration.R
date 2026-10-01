@@ -1,0 +1,192 @@
+# Diagnose the Markov-shock forecast of Finnish international net migration.
+#
+# Read the saved fit rather than refitting. Show robust shock detection,
+# baseline factors, residuals, shock allocation, and simulated shock episodes.
+# Export a separate plot of five coherent age-sex forecast paths.
+
+# Init --------------------------------------------------------------------
+
+library(yaml)
+library(dplyr)
+library(readr)
+library(ggplot2)
+
+# Constants ---------------------------------------------------------------
+
+# input and output paths
+setwd(".")
+paths <- list()
+paths$input <- list(
+  model = "./out/forecast_netmigration_markov.rds",
+  forecast = "./out/forecast_netmigration_markov.csv",
+  config.yaml = "./cfg/config.yaml",
+  global_objects.R = "./src/_global_objects.R"
+)
+paths$output <- list(
+  diagnostics = "./out/diagnostics_forecast_netmigration.pdf",
+  paths = "./out/forecast_netmigration_paths.pdf"
+)
+
+# global configuration
+config <- read_yaml(paths$input$config.yaml)
+
+# global objects and functions
+source(paths$input$global_objects.R)
+
+# fitted Markov-shock model
+model <- readRDS(paths$input$model)
+
+# constants specific to this analysis
+cnst <- within(list(), {
+  age_groups <- model$cnst$age_groups
+  age_labels <- c(age_groups[-length(age_groups)], "75+")
+  npath <- 5
+  colors <- unlist(config$figspec$colors$sex)
+})
+
+# Prepare diagnostics -----------------------------------------------------
+
+years <- model$detection$year
+series <- model$observed |>
+  filter(year == min(year)) |>
+  transmute(
+    age = factor(age, levels = cnst$age_groups, labels = cnst$age_labels),
+    sex = recode(as.character(sex), Males = "Male", Females = "Female")
+  )
+variance <- tibble(component = seq_along(model$variance), share = model$variance)
+loadings <- bind_rows(lapply(seq_len(ncol(model$loadings)), function(k) {
+  mutate(series, factor = paste("Factor", k), loading = model$loadings[, k])
+}))
+factors <- bind_rows(lapply(seq_len(ncol(model$scores)), function(k) {
+  tibble(year = years, factor = paste("Factor", k), score = model$scores[, k])
+}))
+innovations <- bind_rows(lapply(seq_len(ncol(model$innovations)), function(k) {
+  tibble(year = model$innovation_years, factor = paste("Factor", k), innovation = model$innovations[, k])
+}))
+residuals <- tibble(
+  year = rep(model$normal_years, nrow(series)),
+  age = rep(series$age, each = length(model$normal_years)),
+  sex = rep(series$sex, each = length(model$normal_years)),
+  residual = as.vector(model$residuals)
+)
+shock_allocation <- mutate(series, excess = model$shock_excess)
+
+state_paths <- as.data.frame(as.table(model$sim_states)) |>
+  transmute(
+    year = rep(model$config$forecast$jumpoff + seq_len(nrow(model$sim_states)), ncol(model$sim_states)),
+    sim = rep(seq_len(ncol(model$sim_states)), each = nrow(model$sim_states)),
+    shock = Freq
+  )
+state_probability <- state_paths |>
+  group_by(year) |>
+  summarise(probability = mean(shock), .groups = "drop")
+# Conditional probability accounts for the observed jump-off state.
+stationary_probability <- model$cnst$p_enter / (model$cnst$p_enter + model$cnst$p_exit)
+state_probability$expected <- stationary_probability +
+  (tail(model$detection$shock, 1) - stationary_probability) *
+  (1 - model$cnst$p_enter - model$cnst$p_exit)^seq_len(nrow(state_probability))
+
+# Diagnostic plots --------------------------------------------------------
+
+plot_detection <- ggplot(model$detection, aes(year, factor1)) +
+  geom_line(linewidth = 0.4) +
+  geom_line(aes(y = trend), linetype = "dashed") +
+  geom_point(data = subset(model$detection, shock), colour = cnst$colors["Female"], size = 2) +
+  labs(title = "Robust shock detection", subtitle = "Oriented first PC; dashed robust trend; flagged years highlighted",
+       x = "Year", y = "Factor 1") + MyGGplotTheme()
+plot_z <- ggplot(model$detection, aes(year, shock_z)) +
+  geom_hline(yintercept = c(2.5, 3.5), colour = "grey60", linetype = "dotted") +
+  geom_hline(yintercept = model$config$migration$shock_z, linetype = "dashed") +
+  geom_line(linewidth = 0.4) + geom_point(size = 1) +
+  labs(title = "Sensitivity of shock classification", subtitle = "Threshold z > 3; dotted reference thresholds 2.5 and 3.5 (not p-values)",
+       x = "Year", y = "Robust residual z score") + MyGGplotTheme()
+plot_variance <- ggplot(variance, aes(component, share)) +
+  geom_col(fill = config$figspec$colors$forecast$median) +
+  labs(title = "PCA variance explained in normal years", subtitle = "Only the first two components enter the baseline model",
+       x = "Component", y = "Proportion") + MyGGplotTheme()
+plot_factors <- ggplot(factors, aes(year, score)) +
+  geom_line(linewidth = 0.4) + facet_wrap(~factor, ncol = 1, scales = "free_y") +
+  labs(title = "Baseline factors", subtitle = paste("Stationary AR coefficients:", paste(round(model$ar, 3), collapse = ", ")),
+       x = "Year", y = "Factor score (counterfactual during shocks)") + MyGGplotTheme()
+plot_loadings <- ggplot(loadings, aes(age, loading, colour = sex, group = sex)) +
+  geom_hline(yintercept = 0, colour = "grey60", linetype = "dotted") +
+  geom_line(linewidth = 0.4) + facet_wrap(~factor, ncol = 1) +
+  scale_colour_manual(values = cnst$colors) +
+  labs(title = "Baseline age-sex factor loadings", x = "Age group", y = "Loading", colour = "Sex") +
+  MyGGplotTheme() + theme(axis.text.x = element_text(angle = 45, hjust = 1), legend.position = "bottom")
+plot_innovations <- ggplot(innovations, aes(year, innovation)) +
+  geom_hline(yintercept = 0, colour = "grey60", linetype = "dotted") +
+  geom_point() + facet_wrap(~factor, ncol = 1, scales = "free_y") +
+  labs(title = "Baseline innovations", subtitle = "Consecutive normal-year pairs only; excluded years are not bridged",
+       x = "Year", y = "Innovation") + MyGGplotTheme()
+plot_residuals <- ggplot(residuals, aes(year, age, fill = residual)) +
+  geom_tile() + facet_wrap(~sex, ncol = 1) +
+  scale_fill_gradient2(low = cnst$colors["Male"], mid = "white", high = cnst$colors["Female"]) +
+  labs(title = "Normal-year idiosyncratic residuals", subtitle = "Units are normal-year series standard deviations; shock years omitted",
+       x = "Year", y = "Age group", fill = "Residual") + MyGGplotTheme()
+plot_allocation <- ggplot(shock_allocation, aes(age, excess, colour = sex, group = sex)) +
+  geom_line() + geom_point(size = 1) + scale_colour_manual(values = cnst$colors) +
+  labs(title = "Fixed positive shock allocation", subtitle = paste("Additional annual net migration:", round(model$shock_magnitude)),
+       x = "Age group", y = "Additional migrants", colour = "Sex") +
+  MyGGplotTheme() + theme(axis.text.x = element_text(angle = 45, hjust = 1), legend.position = "bottom")
+plot_states <- ggplot(filter(state_paths, sim <= 50), aes(year, sim, fill = shock)) +
+  geom_tile() + scale_fill_manual(values = c("FALSE" = "grey95", "TRUE" = config$figspec$colors$forecast$median)) +
+  labs(title = "Simulated shock episodes: first 50 paths", subtitle = "Constant positive excess while active; expected duration 2 years, onset interval 20 years",
+       x = "Year", y = "Simulation", fill = "Shock") + MyGGplotTheme()
+plot_probability <- ggplot(state_probability, aes(year, probability)) +
+  geom_line() + geom_line(aes(y = expected), linetype = "dashed") +
+  geom_hline(yintercept = stationary_probability, colour = "grey60", linetype = "dotted") +
+  labs(title = "Shock-state probability", subtitle = "Simulated proportion; dashed conditional expectation; dotted long-run probability",
+       x = "Year", y = "Probability") + MyGGplotTheme()
+
+# Individual paths and baseline comparison --------------------------------
+
+forecast <- read_csv(paths$input$forecast, show_col_types = FALSE) |>
+  mutate(
+    age = factor(age, levels = cnst$age_groups, labels = cnst$age_labels),
+    sex = recode(sex, Males = "Male", Females = "Female")
+  )
+observed <- model$observed |>
+  mutate(
+    age = factor(age, levels = cnst$age_groups, labels = cnst$age_labels),
+    sex = recode(as.character(sex), Males = "Male", Females = "Female")
+  )
+forecast_median <- forecast |>
+  group_by(year, age, sex) |>
+  summarise(netmigration = median(netmigration), .groups = "drop")
+forecast_paths <- filter(forecast, sim <= cnst$npath)
+# Connect each path to the observed jump-off; forecast values are unchanged.
+jumpoff <- filter(observed, year == model$config$forecast$jumpoff)
+forecast_paths <- bind_rows(forecast_paths, bind_rows(lapply(seq_len(cnst$npath), function(i) mutate(jumpoff, sim = i))))
+plot_paths <- ggplot() +
+  geom_hline(yintercept = 0, colour = "grey60", linetype = "dotted") +
+  geom_line(data = forecast_paths, aes(year, netmigration, colour = sex, group = interaction(sex, sim)), alpha = 0.15, linewidth = 0.2) +
+  geom_line(data = forecast_median, aes(year, netmigration, colour = sex), linetype = "dashed", linewidth = 0.5) +
+  geom_line(data = observed, aes(year, netmigration, colour = sex), linewidth = 0.4) +
+  geom_vline(xintercept = model$config$forecast$jumpoff, colour = "grey60", linetype = "dotted") +
+  facet_wrap(~age, ncol = 4, scales = "free_y", labeller = label_both) +
+  scale_colour_manual(values = cnst$colors) +
+  labs(title = "Markov-shock net migration forecast paths",
+       subtitle = "5 paths per age-sex series; dashed forecast medians (not a backtest)",
+       x = "Year", y = "Net migration", colour = "Sex",
+       caption = "Source: Statistics Finland, table 11a7.") +
+  MyGGplotTheme() + theme(legend.position = "bottom")
+totals <- state_paths |>
+  mutate(baseline = as.vector(model$sim_baseline), total = baseline + shock * model$shock_magnitude)
+plot_totals <- ggplot(filter(totals, sim <= 6), aes(year)) +
+  geom_line(aes(y = baseline), colour = "grey50") +
+  geom_line(aes(y = total), colour = config$figspec$colors$forecast$median) +
+  facet_wrap(~sim, ncol = 2, labeller = label_both) +
+  labs(title = "National baseline versus total net migration", subtitle = "Grey: ordinary baseline; blue: same baseline plus positive episode excess",
+       x = "Year", y = "Net migration") + MyGGplotTheme()
+
+# Export ------------------------------------------------------------------
+
+pdf(paths$output$diagnostics, width = config$figspec$dimensions$width / 25.4, height = 140 / 25.4)
+for (plot in list(plot_detection, plot_z, plot_variance, plot_factors, plot_loadings,
+                  plot_innovations, plot_residuals, plot_allocation, plot_states,
+                  plot_probability, plot_totals)) {
+  print(plot)
+}
+dev.off()
+ggsave(paths$output$paths, plot_paths, width = config$figspec$dimensions$width, height = 200, units = "mm")

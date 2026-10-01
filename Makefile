@@ -2,7 +2,11 @@ R := Rscript
 
 .PHONY: all format
 
-all: tmp/dependencies.done tmp/download.done tmp/forecast_mortality.done
+all: tmp/dependencies.done \
+	 tmp/download.done \
+	 tmp/mortality-forecast.done \
+	 tmp/fertility-forecast.done \
+	 tmp/migration-forecast.done
 
 tmp/dependencies.done: src/_install_dependencies.R
 	$(R) src/_install_dependencies.R
@@ -16,9 +20,14 @@ tmp/download.done: tmp/dependencies.done
 	$(R) src/migration/download_finnish_netmigration.R
 	touch $@
 
-tmp/forecast_mortality.done: tmp/download.done cfg/config.yaml \
-		src/mortality/forecast_asdr_LC.R \
-		src/mortality/plot_forecast_asdr.R
+tmp/migration-forecast.done: tmp/download.done cfg/config.yaml
+	$(R) src/migration/forecast_netmigration_markov.R
+	$(R) src/migration/plot_finnish_netmigration.R
+	$(R) src/migration/plot_forecast_netmigration.R
+	$(R) src/migration/plot_diagnostics_forecast_netmigration.R
+	touch $@
+
+tmp/mortality-forecast.done: tmp/download.done cfg/config.yaml
 	$(R) src/mortality/forecast_asdr_LC.R
 	$(R) src/mortality/plot_forecast_asdr.R
 	touch $@

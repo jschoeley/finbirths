@@ -17,7 +17,8 @@ cran <- c(
   "svglite",
   "pxweb",
   "quadprog",
-  "StMoMo"
+  "StMoMo",
+  "robustbase"
 )
 
 # define packages to install from github
