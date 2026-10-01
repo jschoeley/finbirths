@@ -18,13 +18,13 @@ paths <- list()
 paths$input <- list(
   deaths = "./dat/mortality/finnish_deaths_by_age_sex_year.csv",
   population = "./dat/population/finnish_population_by_age_year_sex.csv",
-  forecast = "./out/LC_forecast_asdr.csv",
+  forecast = "./out/mortality-forecast-asdr-age_sex.csv",
   config.yaml = "./cfg/config.yaml",
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  asdr = "./out/forecast_asdr.pdf",
-  life_expectancy = "./out/forecast_life_expectancy.pdf"
+  asdr = "./out/mortality-forecast-asdr-age_sex.pdf",
+  life_expectancy = "./out/mortality-forecast-life_expectancy-sex.pdf"
 )
 
 # global configuration

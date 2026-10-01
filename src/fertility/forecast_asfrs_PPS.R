@@ -18,8 +18,8 @@ paths$input <- list(
   asfrs_input = "./dat/fertility/finnish_asfrs.csv"
 )
 paths$output <- list(
-  asfrs_forecast = "./out/PPS_forecast_asfrs.csv",
-  asfrs_forecast_plot = "./out/PPS_forecast_asfrs.pdf"
+  asfrs_forecast = "./out/fertility-forecast-asfr-agegroup.csv",
+  asfrs_forecast_plot = "./out/fertility-forecast-asfr-agegroup.pdf"
 )
 
 config <- read_yaml("./cfg/config.yaml")

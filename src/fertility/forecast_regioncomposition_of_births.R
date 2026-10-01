@@ -21,7 +21,7 @@ paths$input <- list(
   config.yaml = "./cfg/config.yaml"
 )
 paths$output <- list(
-  forecast = "./out/forecast_regioncomposition_of_births.csv"
+  forecast = "./out/fertility-forecast-birth_share-region.csv"
 )
 
 # global configuration

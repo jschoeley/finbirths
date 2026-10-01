@@ -21,7 +21,7 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/finnish_netmigration.pdf"
+  plot = "./out/migration-descriptive-netmigration-agegroup_sex.pdf"
 )
 
 # global configuration

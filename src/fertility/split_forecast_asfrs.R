@@ -27,10 +27,10 @@ library(ggplot2)
 setwd(".")
 paths <- list()
 paths$input <- list(
-  forecast_asfrs_5 = "./out/PPS_forecast_asfrs.csv"
+  forecast_asfrs_5 = "./out/fertility-forecast-asfr-agegroup.csv"
 )
 paths$output <- list(
-  forecast_asfrs_1 = "./out/PPS_forecast_asfrs_single_ages.csv"
+  forecast_asfrs_1 = "./out/fertility-forecast-asfr-age.csv"
 )
 
 config <- read_yaml("./cfg/config.yaml")

@@ -22,8 +22,8 @@ paths$input <- list(
   config.yaml = "./cfg/config.yaml"
 )
 paths$output <- list(
-  forecast = "./out/forecast_netmigration_markov.csv",
-  model = "./out/forecast_netmigration_markov.rds"
+  forecast = "./out/migration-forecast-netmigration-agegroup_sex.csv",
+  model = "./out/migration-diagnostic-model-agegroup_sex.rds"
 )
 
 # global configuration

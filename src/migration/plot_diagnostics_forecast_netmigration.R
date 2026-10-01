@@ -17,14 +17,14 @@ library(ggplot2)
 setwd(".")
 paths <- list()
 paths$input <- list(
-  model = "./out/forecast_netmigration_markov.rds",
-  forecast = "./out/forecast_netmigration_markov.csv",
+  model = "./out/migration-diagnostic-model-agegroup_sex.rds",
+  forecast = "./out/migration-forecast-netmigration-agegroup_sex.csv",
   config.yaml = "./cfg/config.yaml",
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  diagnostics = "./out/diagnostics_forecast_netmigration.pdf",
-  paths = "./out/forecast_netmigration_paths.pdf"
+  diagnostics = "./out/migration-diagnostic-model-agegroup_sex.pdf",
+  paths = "./out/migration-forecast-netmigration_paths-agegroup_sex.pdf"
 )
 
 # global configuration

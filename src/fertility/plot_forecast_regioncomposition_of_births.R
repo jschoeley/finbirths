@@ -17,12 +17,12 @@ setwd(".")
 paths <- list()
 paths$input <- list(
   births = "./dat/fertility/finnish_births_by_year_region.csv",
-  forecast = "./out/forecast_regioncomposition_of_births.csv",
+  forecast = "./out/fertility-forecast-birth_share-region.csv",
   config.yaml = "./cfg/config.yaml",
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/forecast_regioncomposition_of_births.pdf"
+  plot = "./out/fertility-forecast-birth_share-region.pdf"
 )
 
 # global configuration
