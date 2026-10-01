@@ -175,7 +175,7 @@ for (sim in seq_len(cnst$nsim)) {
       f_xtf,
       n_xtm,
       n_xtf,
-      n = cnst$h,
+      H = cnst$h,
       srb = config$projection$srb,
       jumpoff = cnst$jumpoff
     ),
