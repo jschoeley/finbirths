@@ -79,7 +79,10 @@ stopifnot(
   all(observed$asdr >= 0),
   all(observed_life_rates$asdr >= 0),
   all(table(observed$year, observed$sex) == length(cnst$ages)),
-  all(table(observed_life_rates$year, observed_life_rates$sex) == length(cnst$ages))
+  all(
+    table(observed_life_rates$year, observed_life_rates$sex) ==
+      length(cnst$ages)
+  )
 )
 
 # Summarise forecast rates ------------------------------------------------
@@ -189,7 +192,9 @@ plot_forecast_asdr <-
   scale_y_log10() +
   scale_colour_manual(values = unlist(config$figspec$colors$sex)) +
   scale_fill_manual(values = unlist(config$figspec$colors$sex)) +
-  scale_linetype_manual(values = c("Observed" = "solid", "Forecast median" = "dashed")) +
+  scale_linetype_manual(
+    values = c("Observed" = "solid", "Forecast median" = "dashed")
+  ) +
   labs(
     title = "National age- and sex-specific death rates",
     subtitle = "Lee-Carter forecast median and pointwise 95% prediction interval",
@@ -227,7 +232,9 @@ plot_forecast_life_expectancy <-
   ) +
   scale_colour_manual(values = unlist(config$figspec$colors$sex)) +
   scale_fill_manual(values = unlist(config$figspec$colors$sex)) +
-  scale_linetype_manual(values = c("Observed" = "solid", "Forecast median" = "dashed")) +
+  scale_linetype_manual(
+    values = c("Observed" = "solid", "Forecast median" = "dashed")
+  ) +
   labs(
     title = "Period life expectancy at birth",
     subtitle = "Lee-Carter forecast median and pointwise 95% prediction interval",

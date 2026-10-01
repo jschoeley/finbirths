@@ -111,7 +111,9 @@ plot_forecast_regioncomposition <-
     scales = "free_y",
     labeller = labeller(region = cnst$regions)
   ) +
-  scale_y_continuous(labels = function(x) paste0(format(100 * x, trim = TRUE), "%")) +
+  scale_y_continuous(labels = function(x) {
+    paste0(format(100 * x, trim = TRUE), "%")
+  }) +
   scale_colour_manual(
     values = c(
       "Observed" = "black",

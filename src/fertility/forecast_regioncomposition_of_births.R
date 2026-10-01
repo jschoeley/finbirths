@@ -54,8 +54,10 @@ stopifnot(
   all(births$births > 0),
   !anyDuplicated(births[c("year", "region")]),
   all(table(births$year) == nregion),
-  cnst$h >= 1, cnst$h == as.integer(cnst$h),
-  cnst$nsim >= 1, cnst$nsim == as.integer(cnst$nsim)
+  cnst$h >= 1,
+  cnst$h == as.integer(cnst$h),
+  cnst$nsim >= 1,
+  cnst$nsim == as.integer(cnst$nsim)
 )
 
 # Rows are years, columns are regions in code order.

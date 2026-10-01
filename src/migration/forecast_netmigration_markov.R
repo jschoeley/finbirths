@@ -34,7 +34,8 @@ cnst <- within(list(), {
   age_groups <- c(paste(seq(0, 70, 5), seq(4, 74, 5), sep = " - "), "75 -")
   sexes <- c("Males", "Females")
   nfactor <- 2
-  p_enter <- 1 / (config$migration$onset_interval - config$migration$shock_duration)
+  p_enter <- 1 /
+    (config$migration$onset_interval - config$migration$shock_duration)
   p_exit <- 1 / config$migration$shock_duration
 })
 set.seed(config$simulations$seed)
@@ -61,11 +62,18 @@ stopifnot(
   config$forecast$target - config$forecast$jumpoff == config$forecast$h,
   config$forecast$h >= 1,
   config$simulations$nsim >= 1,
-  cnst$p_enter > 0, cnst$p_enter <= 1,
-  cnst$p_exit > 0, cnst$p_exit <= 1,
-  config$migration$ar_bound > 0, config$migration$ar_bound < 1
+  cnst$p_enter > 0,
+  cnst$p_enter <= 1,
+  cnst$p_exit > 0,
+  cnst$p_exit <= 1,
+  config$migration$ar_bound > 0,
+  config$migration$ar_bound < 1
 )
-migration_matrix <- matrix(netmigration$netmigration, ncol = nseries, byrow = TRUE)
+migration_matrix <- matrix(
+  netmigration$netmigration,
+  ncol = nseries,
+  byrow = TRUE
+)
 
 # Detect positive historical shocks ---------------------------------------
 
@@ -74,7 +82,11 @@ orientation <- sign(cor(initial_pca$x[, 1], rowSums(migration_matrix)))
 stopifnot(is.finite(orientation), orientation != 0)
 detection <- tibble(year = years, factor1 = orientation * initial_pca$x[, 1])
 shock_fit <- lmrob(factor1 ~ year, data = detection)
-stopifnot(shock_fit$converged, is.finite(sigma(shock_fit)), sigma(shock_fit) > 0)
+stopifnot(
+  shock_fit$converged,
+  is.finite(sigma(shock_fit)),
+  sigma(shock_fit) > 0
+)
 detection <- detection |>
   mutate(
     trend = as.numeric(predict(shock_fit)),
@@ -115,7 +127,10 @@ for (k in seq_len(cnst$nfactor)) {
 innovation_covariance <- cov(innovations)
 decomposition <- eigen(innovation_covariance, symmetric = TRUE)
 covariance_root <- sweep(
-  decomposition$vectors, 2, sqrt(pmax(decomposition$values, 0)), "*"
+  decomposition$vectors,
+  2,
+  sqrt(pmax(decomposition$values, 0)),
+  "*"
 )
 residuals_normal <- standardized_migration[normal, ] -
   factor_scores[normal, ] %*% t(factor_loadings)
@@ -133,65 +148,108 @@ for (t in seq_along(years)) {
     }
   }
 }
-baseline_counts <- sweep(baseline_scores %*% t(factor_loadings), 2, series_scale, "*") |>
+baseline_counts <- sweep(
+  baseline_scores %*% t(factor_loadings),
+  2,
+  series_scale,
+  "*"
+) |>
   sweep(2, series_center, "+")
 
 # Average excess within episodes, then across episodes (equal episode weights).
 # Truncate the pooled age-sex excess at zero, not each noisy annual residual.
 episode_ids <- unique(detection$episode[!normal])
-episode_excess <- vapply(episode_ids, function(episode) {
-  index <- detection$episode == episode
-  colMeans(migration_matrix[index, , drop = FALSE] - baseline_counts[index, , drop = FALSE])
-}, numeric(nseries))
+episode_excess <- vapply(
+  episode_ids,
+  function(episode) {
+    index <- detection$episode == episode
+    colMeans(
+      migration_matrix[index, , drop = FALSE] -
+        baseline_counts[index, , drop = FALSE]
+    )
+  },
+  numeric(nseries)
+)
 shock_excess <- pmax(rowMeans(episode_excess), 0)
 shock_magnitude <- sum(shock_excess)
 stopifnot(
   shock_magnitude > 0,
   all(abs(ar) < 1),
-  all(is.finite(c(intercept, ar, covariance_root, idiosyncratic_sd, shock_excess)))
+  all(is.finite(c(
+    intercept,
+    ar,
+    covariance_root,
+    idiosyncratic_sd,
+    shock_excess
+  )))
 )
 
 # Simulate forecast paths -------------------------------------------------
 
 factor_state <- matrix(
   baseline_scores[nrow(baseline_scores), ],
-  nrow = config$simulations$nsim, ncol = cnst$nfactor, byrow = TRUE
+  nrow = config$simulations$nsim,
+  ncol = cnst$nfactor,
+  byrow = TRUE
 )
 shock_state <- rep(tail(detection$shock, 1), config$simulations$nsim)
 sim_states <- matrix(FALSE, config$forecast$h, config$simulations$nsim)
 sim_baseline <- matrix(NA_real_, config$forecast$h, config$simulations$nsim)
 sim_netmigration <- array(
   NA_real_,
-  dim = c(length(cnst$age_groups), config$forecast$h, config$simulations$nsim, length(cnst$sexes)),
+  dim = c(
+    length(cnst$age_groups),
+    config$forecast$h,
+    config$simulations$nsim,
+    length(cnst$sexes)
+  ),
   dimnames = list(
-    age = cnst$age_groups, h = seq_len(config$forecast$h),
-    sim = seq_len(config$simulations$nsim), sex = cnst$sexes
+    age = cnst$age_groups,
+    h = seq_len(config$forecast$h),
+    sim = seq_len(config$simulations$nsim),
+    sex = cnst$sexes
   )
 )
 for (h in seq_len(config$forecast$h)) {
   # Transition before generating the next year's observation. An ongoing
   # jump-off episode therefore has the same exit probability as any episode.
   shock_state <- as.logical(rbinom(
-    config$simulations$nsim, 1,
+    config$simulations$nsim,
+    1,
     ifelse(shock_state, 1 - cnst$p_exit, cnst$p_enter)
   ))
   sim_states[h, ] <- shock_state
   factor_state <- sweep(factor_state, 2, ar, "*") |>
     sweep(2, intercept, "+")
   factor_state <- factor_state +
-    matrix(rnorm(config$simulations$nsim * cnst$nfactor), ncol = cnst$nfactor) %*%
+    matrix(
+      rnorm(config$simulations$nsim * cnst$nfactor),
+      ncol = cnst$nfactor
+    ) %*%
       t(covariance_root)
   noise <- sweep(
     matrix(rnorm(config$simulations$nsim * nseries), ncol = nseries),
-    2, idiosyncratic_sd, "*"
+    2,
+    idiosyncratic_sd,
+    "*"
   )
-  simulated_baseline <- sweep(factor_state %*% t(factor_loadings) + noise, 2, series_scale, "*") |>
+  simulated_baseline <- sweep(
+    factor_state %*% t(factor_loadings) + noise,
+    2,
+    series_scale,
+    "*"
+  ) |>
     sweep(2, series_center, "+")
   sim_baseline[h, ] <- rowSums(simulated_baseline)
-  simulated_migration <- simulated_baseline + outer(as.numeric(shock_state), shock_excess)
+  simulated_migration <- simulated_baseline +
+    outer(as.numeric(shock_state), shock_excess)
   simulation_slice <- array(
     as.vector(t(simulated_migration)),
-    dim = c(length(cnst$age_groups), length(cnst$sexes), config$simulations$nsim)
+    dim = c(
+      length(cnst$age_groups),
+      length(cnst$sexes),
+      config$simulations$nsim
+    )
   )
   sim_netmigration[, h, , ] <- aperm(simulation_slice, c(1, 3, 2))
 }
@@ -199,25 +257,42 @@ forecast_netmigration <- sim_netmigration |>
   array2DF() |>
   rename(netmigration = Value) |>
   mutate(
-    h = as.integer(h), year = h + config$forecast$jumpoff,
+    h = as.integer(h),
+    year = h + config$forecast$jumpoff,
     sim = as.integer(sim)
   ) |>
   relocate(year, h, age, sex, sim, netmigration)
-stopifnot(!anyNA(forecast_netmigration), all(is.finite(forecast_netmigration$netmigration)))
+stopifnot(
+  !anyNA(forecast_netmigration),
+  all(is.finite(forecast_netmigration$netmigration))
+)
 
 # Export ------------------------------------------------------------------
 
 write_csv(forecast_netmigration, file = paths$output$forecast)
 # Store the exact fit and state paths so diagnostics do not refit the model.
-saveRDS(list(
-  config = config, cnst = cnst, observed = netmigration,
-  detection = detection, variance = factor_model$sdev^2 / sum(factor_model$sdev^2),
-  loadings = factor_loadings, scores = baseline_scores,
-  innovations = innovations, innovation_years = years[pair_end],
-  ar = ar, intercept = intercept, residuals = residuals_normal,
-  normal_years = years[normal], baseline_counts = baseline_counts,
-  shock_excess = shock_excess, shock_magnitude = shock_magnitude,
-  sim_states = sim_states, sim_baseline = sim_baseline
-), paths$output$model)
+saveRDS(
+  list(
+    config = config,
+    cnst = cnst,
+    observed = netmigration,
+    detection = detection,
+    variance = factor_model$sdev^2 / sum(factor_model$sdev^2),
+    loadings = factor_loadings,
+    scores = baseline_scores,
+    innovations = innovations,
+    innovation_years = years[pair_end],
+    ar = ar,
+    intercept = intercept,
+    residuals = residuals_normal,
+    normal_years = years[normal],
+    baseline_counts = baseline_counts,
+    shock_excess = shock_excess,
+    shock_magnitude = shock_magnitude,
+    sim_states = sim_states,
+    sim_baseline = sim_baseline
+  ),
+  paths$output$model
+)
 message("Detected shock years: ", paste(years[!normal], collapse = ", "))
 message("Fixed annual shock excess: ", round(shock_magnitude), " migrants")

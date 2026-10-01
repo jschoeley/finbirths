@@ -75,7 +75,9 @@ regioncomposition <- births |>
     logratio = log(share) - mean(log(share))
   ) |>
   ungroup() |>
-  mutate(region = factor(region, levels = names(cnst$regions), labels = cnst$regions))
+  mutate(
+    region = factor(region, levels = names(cnst$regions), labels = cnst$regions)
+  )
 
 # Plot --------------------------------------------------------------------
 

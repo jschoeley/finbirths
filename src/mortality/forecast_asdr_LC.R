@@ -136,7 +136,7 @@ for (sex_index in seq_along(cnst$sexes)) {
     all(simulation$rates >= 0)
   )
 
-  sim_asdrs[, , , sex_index] <- simulation$rates
+  sim_asdrs[,,, sex_index] <- simulation$rates
 }
 
 forecast_asdr <- sim_asdrs |>
