@@ -43,7 +43,7 @@ tmp/fertility-forecast.done: tmp/download.done cfg/config.yaml
 
 tmp/population-projection.done: tmp/fertility-forecast.done \
 	tmp/mortality-forecast.done \
-	tmp/migration-projection.done \
+	tmp/migration-forecast.done \
 	cfg/config.yaml
 	$(R) src/population/project_population.R
 	$(R) src/population/plot_national_population_projections.R
