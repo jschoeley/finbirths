@@ -12,6 +12,8 @@ forecast:
 simulations:
   nsim: 2000
   seed: 202608
+projection:
+  srb: 1.04
 migration:
   shock_z: 3
   onset_interval: 20

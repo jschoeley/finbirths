@@ -6,7 +6,8 @@ all: tmp/dependencies.done \
 	 tmp/download.done \
 	 tmp/mortality-forecast.done \
 	 tmp/fertility-forecast.done \
-	 tmp/migration-forecast.done
+	 tmp/migration-forecast.done \
+	 tmp/population-projection.done
 
 tmp/dependencies.done: src/_install_dependencies.R
 	$(R) src/_install_dependencies.R
@@ -32,11 +33,21 @@ tmp/mortality-forecast.done: tmp/download.done cfg/config.yaml
 	$(R) src/mortality/plot_forecast_asdr.R
 	touch $@
 
-tmp/fertility-forecast.done: tmp/download.done tmp/dependencies.done
+tmp/fertility-forecast.done: tmp/download.done cfg/config.yaml
 	$(R) src/fertility/forecast_asfrs_PPS.R
+	$(R) src/fertility/split_forecast_asfrs.R
 	$(R) src/fertility/forecast_regioncomposition_of_births.R
 	$(R) src/fertility/plot_regioncomposition_of_births.R
 	$(R) src/fertility/plot_forecast_regioncomposition_of_births.R
+	touch $@
+
+tmp/population-projection.done: tmp/fertility-forecast.done \
+	tmp/mortality-forecast.done \
+	tmp/migration-projection.done \
+	cfg/config.yaml
+	$(R) src/population/project_population.R
+	$(R) src/population/plot_national_population_projections.R
+	touch $@
 
 format:
 	air format .
