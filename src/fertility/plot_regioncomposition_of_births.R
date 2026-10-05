@@ -21,7 +21,7 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/fertility-descriptive-birth_share-region.pdf"
+  plot = "./out/fertility-descriptive-birth_share-region.svg"
 )
 
 # global configuration
@@ -87,8 +87,6 @@ plot_regioncomposition <-
   geom_line(linewidth = 0.4) +
   facet_wrap(~region, ncol = 4) +
   labs(
-    title = "Regional composition of Finnish births",
-    subtitle = "Centered log-ratios of annual birth shares",
     x = "Year",
     y = "Log(share / geometric mean share)",
     caption = "Source: Statistics Finland, table 12dy. Regional boundaries: 1 January 2026."
@@ -97,10 +95,9 @@ plot_regioncomposition <-
 
 # Export ------------------------------------------------------------------
 
-ggsave(
-  filename = paths$output$plot,
-  plot = plot_regioncomposition,
+ExportSVG(
+  plot_regioncomposition,
+  paths$output$plot,
   width = config$figspec$dimensions$width,
-  height = 220,
-  units = "mm"
+  height = 220
 )

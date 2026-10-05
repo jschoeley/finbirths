@@ -21,7 +21,7 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/migration-descriptive-netmigration-agegroup_sex.pdf"
+  plot = "./out/migration-descriptive-netmigration-agegroup_sex.svg"
 )
 
 # global configuration
@@ -69,8 +69,6 @@ plot_netmigration <-
   facet_wrap(~age, ncol = 4, labeller = label_both) +
   scale_colour_manual(values = unlist(config$figspec$colors$sex)) +
   labs(
-    title = "Finnish international net migration",
-    subtitle = "Age groups by sex",
     x = "Year",
     y = "Net migration",
     colour = "Sex",
@@ -81,10 +79,9 @@ plot_netmigration <-
 
 # Export ------------------------------------------------------------------
 
-ggsave(
-  filename = paths$output$plot,
-  plot = plot_netmigration,
+ExportSVG(
+  plot_netmigration,
+  paths$output$plot,
   width = config$figspec$dimensions$width,
-  height = 200,
-  units = "mm"
+  height = 200
 )

@@ -22,7 +22,7 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/fertility-forecast-birth_share-region.pdf"
+  plot = "./out/fertility-forecast-birth_share-region.svg"
 )
 
 # global configuration
@@ -122,22 +122,22 @@ plot_forecast_regioncomposition <-
     breaks = c("Observed", "Forecast median")
   ) +
   labs(
-    title = "Regional composition of Finnish births",
-    subtitle = "Forecast median and pointwise 95% prediction interval; regional y-axis scales",
     x = "Year",
     y = "Proportion of births",
     colour = NULL,
-    caption = "Source: Statistics Finland, table 12dy. Regional boundaries: 1 January 2026."
+    caption = paste(
+      "Source: Statistics Finland, table 12dy; compositional random-walk forecasts.",
+      "Median and pointwise 95% interval; regional y-scales. Boundaries: 1 January 2026."
+    )
   ) +
   MyGGplotTheme() +
   theme(legend.position = "bottom")
 
 # Export ------------------------------------------------------------------
 
-ggsave(
-  filename = paths$output$plot,
-  plot = plot_forecast_regioncomposition,
+ExportSVG(
+  plot_forecast_regioncomposition,
+  paths$output$plot,
   width = config$figspec$dimensions$width,
-  height = 220,
-  units = "mm"
+  height = 220
 )

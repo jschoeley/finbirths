@@ -22,7 +22,7 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/migration-forecast-netmigration-agegroup_sex.pdf"
+  plot = "./out/migration-forecast-netmigration-agegroup_sex.svg"
 )
 
 # global configuration
@@ -139,24 +139,24 @@ plot_forecast_netmigration <-
     values = c("Observed" = "solid", "Forecast median" = "dashed")
   ) +
   labs(
-    title = "Finnish international net migration",
-    subtitle = "Markov-shock forecast median and pointwise 95% prediction interval",
     x = "Year",
     y = "Net migration",
     colour = "Sex",
     fill = "Sex",
     linetype = NULL,
-    caption = "Source: Statistics Finland, table 11a7."
+    caption = paste(
+      "Source: Statistics Finland, table 11a7; Markov-shock forecasts.",
+      "Median and pointwise 95% prediction interval."
+    )
   ) +
   MyGGplotTheme() +
   theme(legend.position = "bottom")
 
 # Export ------------------------------------------------------------------
 
-ggsave(
-  filename = paths$output$plot,
-  plot = plot_forecast_netmigration,
+ExportSVG(
+  plot_forecast_netmigration,
+  paths$output$plot,
   width = config$figspec$dimensions$width,
-  height = 200,
-  units = "mm"
+  height = 200
 )

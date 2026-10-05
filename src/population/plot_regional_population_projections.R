@@ -39,6 +39,7 @@ cnst <- within(list(), {
   probs <- c(0.05, 0.5, 0.95)
   panels <- c("5th percentile", "Median", "95th percentile")
   colors <- config$figspec$colors$relative_change
+  source <- "Source: Statistics Finland, tables 11rd, 12ds, 12ag, 11a7 and 12dy; our stochastic projections."
   boundary_url <- paste0(
     "https://geo.stat.fi/geoserver/tilastointialueet/wfs?",
     "service=WFS&version=2.0.0&request=GetFeature&",
@@ -154,17 +155,18 @@ map <- ggplot(map_data) +
   ) +
   coord_sf(datum = NA) +
   labs(
-    title = sprintf("Regional change in annual births, %d–%d",
-                    cnst$jumpoff, cnst$target),
-    subtitle = sprintf("Relative to observed %d births; percentiles across projection paths",
-                       cnst$jumpoff),
-    caption = "Boundaries: Statistics Finland, 2026 (1:1,000,000). Includes Åland."
+    caption = paste(
+      cnst$source,
+      sprintf("Births in %d relative to observed %d births; percentiles across paths.",
+              cnst$target, cnst$jumpoff),
+      "Boundaries: Statistics Finland, 2026 (1:1,000,000). Includes Åland.",
+      sep = "\n"
+    )
   ) +
   theme_void(base_size = 8) +
   theme(
     legend.position = "bottom",
-    strip.text = element_text(face = "bold"),
-    plot.title = element_text(face = "bold")
+    strip.text = element_text(face = "bold")
   )
 
 # Plot regional birth time series -----------------------------------------
@@ -181,11 +183,13 @@ timeseries <- ggplot(regional_births, aes(year, median)) +
   scale_x_continuous(breaks = c(cnst$jumpoff, 2035, cnst$target)) +
   scale_y_continuous(labels = scales::label_number(big.mark = ",")) +
   labs(
-    title = "Projected regional annual births",
-    subtitle = "Median and pointwise 5th–95th percentiles; separate y-scales",
     x = "Year", y = "Births",
-    caption = sprintf("Points: observed %d births. Forecast totals sum all maternal ages.",
-                      cnst$jumpoff)
+    caption = paste(
+      cnst$source,
+      "Median and pointwise 5th–95th percentiles; separate y-scales.",
+      sprintf("Points: observed %d births. Forecast totals sum all maternal ages.", cnst$jumpoff),
+      sep = "\n"
+    )
   ) +
   MyGGplotTheme() +
   theme(strip.text = element_text(size = 7))
@@ -200,10 +204,13 @@ absolute_change <- timeseries %+% absolute_changes +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50",
              linewidth = 0.3) +
   labs(
-    title = sprintf("Absolute change in regional annual births since %d",
-                    cnst$jumpoff),
     y = sprintf("Births minus %d births", cnst$jumpoff),
-    caption = "Zero denotes no change from observed baseline births."
+    caption = paste(
+      cnst$source,
+      "Median and pointwise 5th–95th percentiles; separate y-scales.",
+      sprintf("Zero denotes no change from observed %d births.", cnst$jumpoff),
+      sep = "\n"
+    )
   )
 
 # Export ------------------------------------------------------------------

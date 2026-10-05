@@ -77,7 +77,13 @@ asfr_ungrouped_plot <-
   ggplot() +
   geom_line(aes(x = age, y = asfr, group = sim), alpha = 0.1) +
   facet_wrap(~h, ncol = 1) +
-  labs(x = "Age", y = "Births per person-year") +
+  labs(
+    x = "Age", y = "Births per person-year",
+    caption = paste(
+      "Source: Statistics Finland, table 12ds; PPS forecasts using pfs.",
+      "Single ages: quadratic optimization (Michalski et al., 2018)."
+    )
+  ) +
   MyGGplotTheme()
 
 # Export ------------------------------------------------------------------

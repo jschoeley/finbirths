@@ -174,15 +174,13 @@ PlotComparison <- function(data, change = FALSE) {
                                  "WPP 2024 medium" = cnst$colors$wpp)) +
     scale_y_continuous(labels = scales::label_number(big.mark = ",")) +
     labs(
-      title = if (change) sprintf("National projections: change from own %d baseline",
-                                 cnst$jumpoff) else
-        "National projections versus WPP 2024 medium",
-      subtitle = "Our median and pointwise 5th–95th percentiles; WPP medium trajectory",
       x = "Year", y = if (change) "Change in persons / annual events" else
         "Persons / annual events", color = NULL,
       caption = paste(
+        "Source: Statistics Finland, tables 11rd, 12dy, 12ds, 12ag and 11a7; UN WPP 2024 medium.",
+        "Our median and pointwise 5th–95th percentiles; WPP medium trajectory.",
         "Population: 31 December, aligned to WPP 1 January of the next year.",
-        "Our 2025 baseline is observed; WPP uses its own baseline.",
+        sprintf("Our %d baseline is observed; WPP uses its own baseline.", cnst$jumpoff),
         "Agreement with WPP is not predictive accuracy.", sep = "\n"
       )
     ) +

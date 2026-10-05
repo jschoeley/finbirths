@@ -23,8 +23,8 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  asdr = "./out/mortality-forecast-asdr-age_sex.pdf",
-  life_expectancy = "./out/mortality-forecast-life_expectancy-sex.pdf"
+  asdr = "./out/mortality-forecast-asdr-age_sex.svg",
+  life_expectancy = "./out/mortality-forecast-life_expectancy-sex.svg"
 )
 
 # global configuration
@@ -196,14 +196,15 @@ plot_forecast_asdr <-
     values = c("Observed" = "solid", "Forecast median" = "dashed")
   ) +
   labs(
-    title = "National age- and sex-specific death rates",
-    subtitle = "Lee-Carter forecast median and pointwise 95% prediction interval",
     x = "Year",
     y = "ASDR (log scale)",
     colour = "Sex",
     fill = "Sex",
     linetype = NULL,
-    caption = "Source: Statistics Finland, tables 12ag and 11rd."
+    caption = paste(
+      "Source: Statistics Finland, tables 12ag and 11rd; Lee-Carter forecasts.",
+      "Median and pointwise 95% prediction interval."
+    )
   ) +
   MyGGplotTheme() +
   theme(legend.position = "bottom")
@@ -236,32 +237,31 @@ plot_forecast_life_expectancy <-
     values = c("Observed" = "solid", "Forecast median" = "dashed")
   ) +
   labs(
-    title = "Period life expectancy at birth",
-    subtitle = "Lee-Carter forecast median and pointwise 95% prediction interval",
     x = "Year",
     y = "Years",
     colour = "Sex",
     fill = "Sex",
     linetype = NULL,
-    caption = "Age 100 is treated as the terminal open interval. Source: Statistics Finland, tables 12ag and 11rd."
+    caption = paste(
+      "Source: Statistics Finland, tables 12ag and 11rd; Lee-Carter forecasts.",
+      "Median and pointwise 95% interval. Age 100 is the terminal open interval."
+    )
   ) +
   MyGGplotTheme() +
   theme(legend.position = "bottom")
 
 # Export ------------------------------------------------------------------
 
-ggsave(
-  filename = paths$output$asdr,
-  plot = plot_forecast_asdr,
+ExportSVG(
+  plot_forecast_asdr,
+  paths$output$asdr,
   width = config$figspec$dimensions$width,
-  height = 180,
-  units = "mm"
+  height = 180
 )
 
-ggsave(
-  filename = paths$output$life_expectancy,
-  plot = plot_forecast_life_expectancy,
+ExportSVG(
+  plot_forecast_life_expectancy,
+  paths$output$life_expectancy,
   width = config$figspec$dimensions$width,
-  height = 110,
-  units = "mm"
+  height = 110
 )

@@ -23,7 +23,7 @@ paths$input <- list(
 )
 paths$output <- list(
   asfrs_forecast = "./out/fertility-forecast-birthrates-year_agegroup_sim.csv",
-  asfrs_forecast_plot = "./out/fertility-forecast-birthrates-year_agegroup_sim.pdf"
+  asfrs_forecast_plot = "./out/fertility-forecast-birthrates-year_agegroup_sim.svg"
 )
 
 source(paths$input$global)
@@ -145,9 +145,9 @@ plot_asfrs_forecast_obs <-
     labels = seq(1990, 2050, by = 10)
   ) +
   labs(
-    title = "Finnish age-specific fertility rates: PPS forecasts (250 simulations) and observed",
     x = "Year",
-    y = "Births per person-year"
+    y = "Births per person-year",
+    caption = "Source: Statistics Finland, table 12ds; PPS forecasts using pfs (up to 250 paths shown)."
   ) +
   MyGGplotTheme()
 
@@ -155,9 +155,9 @@ plot_asfrs_forecast_obs <-
 
 # export results of analysis
 write_csv(sim_asfrs, file = paths$output$asfrs_forecast)
-ggsave(
+ExportSVG(
+  plot_asfrs_forecast_obs,
   paths$output$asfrs_forecast_plot,
-  plot = plot_asfrs_forecast_obs,
   width = config$figspec$dimensions$width,
-  units = "mm"
+  height = 180
 )

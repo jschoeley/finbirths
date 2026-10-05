@@ -51,6 +51,7 @@ cnst <- within(list(), {
   colors <- unlist(config$figspec$colors$sex)
   interval_label <- "Median and pointwise 95% interval across projection paths"
   profile_label <- "Solid: median; dashed: pointwise 5th and 95th percentiles"
+  source <- "Source: Statistics Finland, tables 11rd, 12ds, 12ag and 11a7; our stochastic projections."
 })
 
 # Prepare projection summaries --------------------------------------------
@@ -199,17 +200,17 @@ plot_totals <- ggplot(totals, aes(year, median)) +
   facet_wrap(~measure, ncol = 2, scales = "free_y") +
   scale_y_continuous(labels = Thousands) +
   labs(
-    title = "National population projections: Finland",
-    subtitle = cnst$interval_label,
     x = "Year",
     y = "People (thousands)",
-    caption = "Population: year-end stocks. Births, deaths, and net migration: annual flows."
+    caption = paste(cnst$source, cnst$interval_label,
+                    "Population: year-end stocks. Births, deaths, and net migration: annual flows.",
+                    sep = "\n")
   ) +
   MyGGplotTheme()
 
 # Population and death pyramids -------------------------------------------
 
-PlotPyramid <- function(data, title, caption) {
+PlotPyramid <- function(data, caption) {
   data <- data |>
     mutate(
       sex = factor(
@@ -239,24 +240,20 @@ PlotPyramid <- function(data, title, caption) {
     ) +
     scale_colour_manual(values = cnst$colors) +
     labs(
-      title = title,
-      subtitle = cnst$profile_label,
       x = "People (thousands); males left, females right",
       y = "Age",
       colour = "Sex",
-      caption = caption
+      caption = paste(cnst$source, cnst$profile_label, caption, sep = "\n")
     ) +
     MyGGplotTheme(axis = "xy") +
     theme(legend.position = "bottom")
 }
 plot_population <- PlotPyramid(
   population$ages,
-  "Projected population pyramids",
   "Year-end population; age 100 represents the open 100+ class."
 )
 plot_deaths <- PlotPyramid(
   deaths$ages,
-  "Projected deaths by age and sex",
   "Beginning-year age; newborn deaths included at age 0. Age 100 denotes 100+."
 )
 
@@ -283,11 +280,10 @@ plot_births <- ggplot(
   scale_x_continuous(labels = Thousands, n.breaks = 4) +
   scale_y_continuous(breaks = seq(15, 49, 5)) +
   labs(
-    title = "Projected births by mother's age",
-    subtitle = cnst$profile_label,
     x = "Annual births (thousands)",
     y = "Maternal age",
-    caption = "Mother's beginning-year age; both newborn sexes combined."
+    caption = paste(cnst$source, cnst$profile_label,
+                    "Mother's beginning-year age; both newborn sexes combined.", sep = "\n")
   ) +
   MyGGplotTheme(axis = "xy")
 
@@ -317,11 +313,11 @@ plot_migration <- ggplot(
   ) +
   scale_colour_manual(values = cnst$colors) +
   labs(
-    title = "Projected net migration by age and sex",
-    subtitle = cnst$profile_label,
     x = "Annual net migration (thousands; signed)",
     y = "Age",
-    caption = "Fixed 2025 within-group age shares. Negative values indicate net emigration; age 100 denotes 100+."
+    caption = paste(cnst$source, cnst$profile_label,
+                    "Fixed 2025 within-group age shares. Negative values: net emigration; age 100: 100+.",
+                    sep = "\n")
   ) +
   MyGGplotTheme(axis = "xy", show_legend = FALSE)
 

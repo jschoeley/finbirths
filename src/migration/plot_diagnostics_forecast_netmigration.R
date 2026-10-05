@@ -23,8 +23,8 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  diagnostics = "./out/migration-diagnostic-model-agegroup_sex.pdf",
-  paths = "./out/migration-forecast-netmigration_paths-agegroup_sex.pdf"
+  diagnostics = "./out/migration-diagnostic-model_%s-agegroup_sex.svg",
+  paths = "./out/migration-forecast-netmigration_paths-agegroup_sex.svg"
 )
 
 # global configuration
@@ -42,6 +42,7 @@ cnst <- within(list(), {
   age_labels <- c(age_groups[-length(age_groups)], "75+")
   npath <- 5
   colors <- unlist(config$figspec$colors$sex)
+  source <- "Source: Statistics Finland, table 11a7; fitted Markov-shock model and simulations."
 })
 
 # Prepare diagnostics -----------------------------------------------------
@@ -110,8 +111,8 @@ plot_detection <- ggplot(model$detection, aes(year, factor1)) +
     size = 2
   ) +
   labs(
-    title = "Robust shock detection",
-    subtitle = "Oriented first PC; dashed robust trend; flagged years highlighted",
+    caption = paste(cnst$source,
+                    "Oriented first PC; dashed robust trend; flagged years highlighted."),
     x = "Year",
     y = "Factor 1"
   ) +
@@ -122,8 +123,8 @@ plot_z <- ggplot(model$detection, aes(year, shock_z)) +
   geom_line(linewidth = 0.4) +
   geom_point(size = 1) +
   labs(
-    title = "Sensitivity of shock classification",
-    subtitle = "Threshold z > 3; dotted reference thresholds 2.5 and 3.5 (not p-values)",
+    caption = paste(cnst$source,
+                    "Threshold z > 3; dotted thresholds 2.5 and 3.5 (not p-values)."),
     x = "Year",
     y = "Robust residual z score"
   ) +
@@ -131,8 +132,8 @@ plot_z <- ggplot(model$detection, aes(year, shock_z)) +
 plot_variance <- ggplot(variance, aes(component, share)) +
   geom_col(fill = config$figspec$colors$forecast$median) +
   labs(
-    title = "PCA variance explained in normal years",
-    subtitle = "Only the first two components enter the baseline model",
+    caption = paste(cnst$source,
+                    "Normal-year PCA; only the first two components enter the baseline model."),
     x = "Component",
     y = "Proportion"
   ) +
@@ -141,9 +142,8 @@ plot_factors <- ggplot(factors, aes(year, score)) +
   geom_line(linewidth = 0.4) +
   facet_wrap(~factor, ncol = 1, scales = "free_y") +
   labs(
-    title = "Baseline factors",
-    subtitle = paste(
-      "Stationary AR coefficients:",
+    caption = paste(
+      cnst$source, "Stationary AR coefficients:",
       paste(round(model$ar, 3), collapse = ", ")
     ),
     x = "Year",
@@ -159,7 +159,7 @@ plot_loadings <- ggplot(
   facet_wrap(~factor, ncol = 1) +
   scale_colour_manual(values = cnst$colors) +
   labs(
-    title = "Baseline age-sex factor loadings",
+    caption = paste(cnst$source, "Baseline age-sex factor loadings."),
     x = "Age group",
     y = "Loading",
     colour = "Sex"
@@ -174,8 +174,8 @@ plot_innovations <- ggplot(innovations, aes(year, innovation)) +
   geom_point() +
   facet_wrap(~factor, ncol = 1, scales = "free_y") +
   labs(
-    title = "Baseline innovations",
-    subtitle = "Consecutive normal-year pairs only; excluded years are not bridged",
+    caption = paste(cnst$source,
+                    "Consecutive normal-year pairs only; excluded years are not bridged."),
     x = "Year",
     y = "Innovation"
   ) +
@@ -189,8 +189,8 @@ plot_residuals <- ggplot(residuals, aes(year, age, fill = residual)) +
     high = cnst$colors["Female"]
   ) +
   labs(
-    title = "Normal-year idiosyncratic residuals",
-    subtitle = "Units are normal-year series standard deviations; shock years omitted",
+    caption = paste(cnst$source,
+                    "Residuals in normal-year series standard deviations; shock years omitted."),
     x = "Year",
     y = "Age group",
     fill = "Residual"
@@ -204,9 +204,8 @@ plot_allocation <- ggplot(
   geom_point(size = 1) +
   scale_colour_manual(values = cnst$colors) +
   labs(
-    title = "Fixed positive shock allocation",
-    subtitle = paste(
-      "Additional annual net migration:",
+    caption = paste(
+      cnst$source, "Fixed additional annual net migration:",
       round(model$shock_magnitude)
     ),
     x = "Age group",
@@ -230,8 +229,8 @@ plot_states <- ggplot(
     )
   ) +
   labs(
-    title = "Simulated shock episodes: first 50 paths",
-    subtitle = "Constant positive excess while active; expected duration 2 years, onset interval 20 years",
+    caption = paste(cnst$source,
+                    "First 50 paths; expected shock duration 2 years, onset interval 20 years."),
     x = "Year",
     y = "Simulation",
     fill = "Shock"
@@ -246,8 +245,8 @@ plot_probability <- ggplot(state_probability, aes(year, probability)) +
     linetype = "dotted"
   ) +
   labs(
-    title = "Shock-state probability",
-    subtitle = "Simulated proportion; dashed conditional expectation; dotted long-run probability",
+    caption = paste(cnst$source,
+                    "Simulated proportion; dashed conditional expectation; dotted long-run probability."),
     x = "Year",
     y = "Probability"
   ) +
@@ -302,12 +301,11 @@ plot_paths <- ggplot() +
   facet_wrap(~age, ncol = 4, scales = "free_y", labeller = label_both) +
   scale_colour_manual(values = cnst$colors) +
   labs(
-    title = "Markov-shock net migration forecast paths",
-    subtitle = "5 paths per age-sex series; dashed forecast medians (not a backtest)",
     x = "Year",
     y = "Net migration",
     colour = "Sex",
-    caption = "Source: Statistics Finland, table 11a7."
+    caption = paste(cnst$source,
+                    "Five paths per age-sex series; dashed forecast medians (not a backtest).")
   ) +
   MyGGplotTheme() +
   theme(legend.position = "bottom")
@@ -321,8 +319,8 @@ plot_totals <- ggplot(filter(totals, sim <= 6), aes(year)) +
   geom_line(aes(y = total), colour = config$figspec$colors$forecast$median) +
   facet_wrap(~sim, ncol = 2, labeller = label_both) +
   labs(
-    title = "National baseline versus total net migration",
-    subtitle = "Grey: ordinary baseline; blue: same baseline plus positive episode excess",
+    caption = paste(cnst$source,
+                    "Grey: ordinary baseline; blue: baseline plus positive episode excess."),
     x = "Year",
     y = "Net migration"
   ) +
@@ -330,31 +328,30 @@ plot_totals <- ggplot(filter(totals, sim <= 6), aes(year)) +
 
 # Export ------------------------------------------------------------------
 
-pdf(
-  paths$output$diagnostics,
-  width = config$figspec$dimensions$width / 25.4,
-  height = 140 / 25.4
+diagnostics <- list(
+  detection = plot_detection,
+  z = plot_z,
+  variance = plot_variance,
+  factors = plot_factors,
+  loadings = plot_loadings,
+  innovations = plot_innovations,
+  residuals = plot_residuals,
+  allocation = plot_allocation,
+  states = plot_states,
+  probability = plot_probability,
+  totals = plot_totals
 )
-for (plot in list(
-  plot_detection,
-  plot_z,
-  plot_variance,
-  plot_factors,
-  plot_loadings,
-  plot_innovations,
-  plot_residuals,
-  plot_allocation,
-  plot_states,
-  plot_probability,
-  plot_totals
-)) {
-  print(plot)
+for (name in names(diagnostics)) {
+  ExportSVG(
+    diagnostics[[name]],
+    sprintf(paths$output$diagnostics, name),
+    width = config$figspec$dimensions$width,
+    height = 140
+  )
 }
-dev.off()
-ggsave(
-  paths$output$paths,
+ExportSVG(
   plot_paths,
+  paths$output$paths,
   width = config$figspec$dimensions$width,
-  height = 200,
-  units = "mm"
+  height = 200
 )
