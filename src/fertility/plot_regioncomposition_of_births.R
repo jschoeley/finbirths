@@ -21,7 +21,7 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/fertility-descriptive-birthshares-region.svg"
+  plot = "./out/fertility-descriptive-birthshares-year_region.svg"
 )
 
 # global configuration
