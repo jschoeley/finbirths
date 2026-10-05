@@ -16,7 +16,7 @@ library(ggplot2)
 setwd(".")
 paths <- list()
 paths$input <- list(
-  births = "./dat/fertility/finnish_births_by_year_region.csv",
+  births = "./dat/fertility/fertility-download-births-region_year.csv",
   forecast = "./out/fertility-forecast-birth_share-region.csv",
   config.yaml = "./cfg/config.yaml",
   global_objects.R = "./src/_global_objects.R"

@@ -18,7 +18,7 @@ paths$input <- list(
   statfinurl = "https://pxdata.stat.fi/PxWeb/api/v1/en/StatFin/synt/12dy.px"
 )
 paths$output <- list(
-  births = "./dat/fertility/finnish_births_by_year_region.csv"
+  births = "./dat/fertility/fertility-download-births-region_year.csv"
 )
 
 # constants specific to this analysis
@@ -50,8 +50,8 @@ cnst <- within(list(), {
 
 # Download data -----------------------------------------------------------
 
-# Keep region codes: pxweb's base metadata only lists municipalities,
-# so converting aggregated region codes to value labels is not supported.
+cat("Download regional births.\n")
+
 finnish_births <-
   pxweb_get_data(
     url = paths$input$statfinurl,

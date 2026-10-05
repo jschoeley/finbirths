@@ -17,7 +17,7 @@ library(readr)
 setwd(".")
 paths <- list()
 paths$input <- list(
-  births = "./dat/fertility/finnish_births_by_year_region.csv",
+  births = "./dat/fertility/fertility-download-births-region_year.csv",
   config.yaml = "./cfg/config.yaml"
 )
 paths$output <- list(
