@@ -7,7 +7,8 @@ all: tmp/dependencies.done \
 	 tmp/mortality-forecast.done \
 	 tmp/fertility-forecast.done \
 	 tmp/migration-forecast.done \
-	 tmp/population-projection.done
+	 tmp/population-projection.done \
+	 tmp/wpp-benchmark.done
 
 tmp/dependencies.done: src/_install_dependencies.R
 	$(R) src/_install_dependencies.R
@@ -49,6 +50,16 @@ tmp/population-projection.done: tmp/fertility-forecast.done \
 	$(R) src/population/redistribute_births_across_regions.R
 	$(R) src/population/plot_national_population_projections.R
 	$(R) src/population/plot_regional_population_projections.R
+	touch $@
+
+tmp/wpp-download.done: tmp/dependencies.done cfg/config.yaml \
+	src/population/download_wpp_projections.R
+	$(R) src/population/download_wpp_projections.R
+	touch $@
+
+tmp/wpp-benchmark.done: tmp/population-projection.done tmp/wpp-download.done \
+	cfg/config.yaml src/_global_objects.R src/population/plot_projections_vs_wpp.R
+	$(R) src/population/plot_projections_vs_wpp.R
 	touch $@
 
 format:
