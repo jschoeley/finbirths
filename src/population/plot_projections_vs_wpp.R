@@ -22,7 +22,7 @@ paths$input <- list(
   deaths = "./out/mortality-projection-deaths-age_sex.csv",
   netmigration = "./out/migration-forecast-netmigration-agegroup_sex.csv",
   observed_population = "./dat/population/finnish_population_by_age_year_sex.csv",
-  observed_births = "./dat/fertility/fertility-download-births-region_year.csv",
+  observed_births = "./dat/fertility/fertility-download-births-year_region.csv",
   observed_deaths = "./dat/mortality/finnish_deaths_by_age_sex_year.csv",
   observed_netmigration = "./dat/migration/finnish_netmigration_by_age_year_sex.csv",
   wpp = "./dat/population/wpp2024_demographic_indicators_medium_finland.csv",

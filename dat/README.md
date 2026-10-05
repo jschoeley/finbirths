@@ -30,7 +30,7 @@ Paths below are relative to `dat/`.
 | `mortality/finnish_deaths_by_age_sex_year.csv` | `year`, `age`, `sex`, `deaths` |
 | `population/finnish_population_by_age_year_sex.csv` | `year`, `age`, `sex`, `population` |
 | `fertility/fertility-download-birthrates-year_age.csv` | `year`, `age`, `asfr` |
-| `fertility/fertility-download-births-region_year.csv` | `year`, `region`, `births` |
+| `fertility/fertility-download-births-year_region.csv` | `year`, `region`, `births` |
 | `migration/finnish_netmigration_by_age_year_sex.csv` | `year`, `age`, `sex`, `netmigration` |
 
 - Except for regional births, all series refer to the whole country.

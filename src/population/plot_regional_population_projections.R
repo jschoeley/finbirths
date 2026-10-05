@@ -18,7 +18,7 @@ setwd(".")
 paths <- list()
 paths$input <- list(
   births = "./out/population-projection-births-maternal_age_region.csv",
-  observed = "./dat/fertility/fertility-download-births-region_year.csv",
+  observed = "./dat/fertility/fertility-download-births-year_region.csv",
   regions = "./dat/population/finnish_regions_2026.geojson",
   config.yaml = "./cfg/config.yaml",
   global_objects.R = "./src/_global_objects.R"

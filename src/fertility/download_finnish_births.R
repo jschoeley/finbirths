@@ -18,7 +18,7 @@ paths$input <- list(
   statfinurl = "https://pxdata.stat.fi/PxWeb/api/v1/en/StatFin/synt/12dy.px"
 )
 paths$output <- list(
-  births = "./dat/fertility/fertility-download-births-region_year.csv"
+  births = "./dat/fertility/fertility-download-births-year_region.csv"
 )
 
 # constants specific to this analysis
