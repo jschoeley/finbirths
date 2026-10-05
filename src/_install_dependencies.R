@@ -15,6 +15,8 @@ cran <- c(
   "readr",
   "ggplot2",
   "svglite",
+  "sf",
+  "scales",
   "pxweb",
   "quadprog",
   "StMoMo",

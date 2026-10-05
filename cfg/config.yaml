@@ -25,3 +25,4 @@ figspec:
   colors:
     sex: { 'Male': '#004b87', 'Female': '#c60c30' }
     forecast: { median: '#4682B4', pi: '#D1E0EC' }
+    relative_change: { decrease: '#b2182b', zero: '#f7f7f7', increase: '#2166ac' }

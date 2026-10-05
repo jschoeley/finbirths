@@ -48,6 +48,7 @@ tmp/population-projection.done: tmp/fertility-forecast.done \
 	$(R) src/population/project_population.R
 	$(R) src/population/redistribute_births_across_regions.R
 	$(R) src/population/plot_national_population_projections.R
+	$(R) src/population/plot_regional_population_projections.R
 	touch $@
 
 format:
