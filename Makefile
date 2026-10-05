@@ -46,6 +46,7 @@ tmp/population-projection.done: tmp/fertility-forecast.done \
 	tmp/migration-forecast.done \
 	cfg/config.yaml
 	$(R) src/population/project_population.R
+	$(R) src/population/redistribute_births_across_regions.R
 	$(R) src/population/plot_national_population_projections.R
 	touch $@
 
