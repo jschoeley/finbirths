@@ -29,7 +29,7 @@ Paths below are relative to `dat/`.
 |---|---|
 | `mortality/finnish_deaths_by_age_sex_year.csv` | `year`, `age`, `sex`, `deaths` |
 | `population/finnish_population_by_age_year_sex.csv` | `year`, `age`, `sex`, `population` |
-| `fertility/finnish_asfrs.csv` | `year`, `age`, `asfr` |
+| `fertility/fertility-download-birthrates-year_age.csv` | `year`, `age`, `asfr` |
 | `fertility/finnish_births_by_year_region.csv` | `year`, `region`, `births` |
 | `migration/finnish_netmigration_by_age_year_sex.csv` | `year`, `age`, `sex`, `netmigration` |
 
@@ -55,6 +55,37 @@ municipalities locally. It selects the 19 maakunta codes (`MK01`, `MK02`,
 cannot resolve aggregated region labels from this table's municipality-only base
 metadata. The regional classification is deliberately fixed in the query; review
 the area variable and aggregation identifier when adopting a newer boundary vintage.
+
+## Regional map boundaries
+
+`population/finnish_regions_2026.geojson` contains the 19 maakunta boundaries,
+including Åland, from Statistics Finland's WFS layer
+`tilastointialueet:maakunta1000k_2026` at 1:1,000,000 scale. The plotting script
+caches this file on first use. These 2026 boundaries match the regional division
+used for births. The `maakunta` codes are prefixed with `MK` to join birth data.
+
+Source: https://geo.stat.fi/geoserver/tilastointialueet/wfs?service=WFS&version=2.0.0&request=GetFeature&typeName=tilastointialueet:maakunta1000k_2026&outputFormat=json
+
+## World Population Prospects benchmark
+
+`src/population/download_wpp_projections.R` acquires Finland's demographic
+indicators from **UN World Population Prospects 2024, medium variant** (LocID
+246). It retains the source columns in
+`population/wpp2024_demographic_indicators_medium_finland.csv`, covering the
+configured jump-off year through one year beyond the forecast target. The
+adjacent `.yaml` records the URL, download time, release, units, and timing.
+
+`TPopulation1Jan`, `Births`, `Deaths`, and `NetMigrations` are in thousands.
+The comparison script converts them to persons/events. End-of-year population
+in year y is compared with WPP's 1 January population in y+1; components are
+compared in calendar year y. The extra target+1 row supplies the final stock.
+Baseline-change plots subtract each source's own jump-off baseline. Our baseline
+uses observed StatFin population, regional births summed nationally, deaths,
+and net migration. WPP medium is a scenario trajectory, not an uncertainty
+bound or observed truth. Falling inside our interval measures agreement, not
+predictive accuracy.
+
+Source: https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz
 
 ## Validation
 

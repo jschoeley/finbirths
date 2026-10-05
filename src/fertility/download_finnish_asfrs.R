@@ -21,7 +21,7 @@ paths$input <- list(
   )
 )
 paths$output <- list(
-  finnish_asfrs.csv = "./dat/fertility/finnish_asfrs.csv"
+  asfrs = "./dat/fertility/fertility-download-birthrates-year_age.csv"
 )
 
 # constants specific to this analysis
@@ -30,6 +30,8 @@ cnst <- within(list(), {
 })
 
 # Download data -----------------------------------------------------------
+
+cat("Download ASFRs.\n")
 
 finnish_asfrs <-
   pxweb_get_data(
@@ -51,4 +53,4 @@ finnish_asfrs <-
 # Export ------------------------------------------------------------------
 
 # export results of analysis
-write_csv(finnish_asfrs, file = paths$output$finnish_asfrs.csv)
+write_csv(finnish_asfrs, file = paths$output$asfrs)
