@@ -1,5 +1,8 @@
-# Forecast Finnish ASFRs using the Postponement Scenario Model (PPS) from
-# the PFS package and plot the results
+# Forecast Finnish ASFRs
+#
+# Perform the forecasts using the Postponement Scenario Model (PPS) from
+# the PFS package. This models a stochastic scenario whereby TFR and
+# tempo adjusted TFR eventually converge.
 
 # Init --------------------------------------------------------------------
 
@@ -15,12 +18,15 @@ library(ggplot2)
 setwd(".")
 paths <- list()
 paths$input <- list(
+  global = "./src/_global_objects.R",
   asfrs_input = "./dat/fertility/fertility-download-birthrates-year_age.csv"
 )
 paths$output <- list(
-  asfrs_forecast = "./out/fertility-forecast-asfr-agegroup.csv",
-  asfrs_forecast_plot = "./out/fertility-forecast-asfr-agegroup.pdf"
+  asfrs_forecast = "./out/fertility-forecast-birthrates-year_age_sim.csv",
+  asfrs_forecast_plot = "./out/fertility-forecast-birthrates-year_age_sim.pdf"
 )
+
+source(paths$input$global)
 
 config <- read_yaml("./cfg/config.yaml")
 
@@ -34,15 +40,18 @@ cnst <- within(list(), {
 
 asfrs_input <-
   read_csv(paths$input$asfrs_input) |>
+  # rescale to births per 1 person-year
   mutate(asfr = asfr * cnst$asfr_scaler)
 
 # select jumpoff-ASFRs
 jumpoff_asfrs <-
-  asfrs_input %>%
-  filter(year == config$forecast$jumpoff) %>%
+  asfrs_input |>
+  filter(year == config$forecast$jumpoff) |>
   pull(asfr)
 
 # Forecast ASFRs -----------------------------------------------------------
+
+cat("Forecast ASFRs.\n")
 
 # define forecast object
 forecast_definition <-
@@ -78,16 +87,18 @@ sim_asfrs <-
   )
 
 sim_asfrs <-
-  sim_asfrs %>%
-  array2DF() %>%
-  rename(asfr = Value) %>%
+  sim_asfrs |>
+  array2DF() |>
+  rename(asfr = Value) |>
   mutate(sim = as.numeric(sim), h = as.numeric(h))
 
 # Plot ASFR forecasts together with observed ASFR --------------------------
 
+cat("Plot ASFR forecast.")
+
 # Prepare data for plotting
 sim_asfrs_plot <-
-  sim_asfrs %>%
+  sim_asfrs |>
   mutate(
     year = h + config$forecast$jumpoff,
     model = "PPS",
@@ -100,13 +111,13 @@ sim_asfrs_plot <-
       age == 40 ~ "40 - 44",
       age == 45 ~ "45 - 49"
     )
-  ) %>%
-  select(-c(h)) %>%
+  ) |>
+  select(-c(h)) |>
   relocate(year, age, model, sim, asfr)
 
 obs_asfrs <-
-  asfrs_input %>%
-  mutate(model = "observed", sim = NA) %>%
+  asfrs_input |>
+  mutate(model = "observed", sim = NA) |>
   relocate(year, age, model, sim, asfr)
 
 asfrs_plot <- rbind(obs_asfrs, sim_asfrs_plot)
@@ -136,8 +147,9 @@ plot_asfrs_forecast_obs <-
   labs(
     title = "Finnish age-specific fertility rates: PPS forecasts (250 simulations) and observed",
     x = "Year",
-    y = "ASFR"
-  )
+    y = "Births per person-year"
+  ) +
+  MyGGplotTheme()
 
 # Export ------------------------------------------------------------------
 

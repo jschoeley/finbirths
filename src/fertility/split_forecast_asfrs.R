@@ -27,7 +27,7 @@ library(ggplot2)
 setwd(".")
 paths <- list()
 paths$input <- list(
-  forecast_asfrs_5 = "./out/fertility-forecast-asfr-agegroup.csv"
+  forecast_asfrs_5 = "./out/fertility-forecast-birthrates-year_age_sim.csv"
 )
 paths$output <- list(
   forecast_asfrs_1 = "./out/fertility-forecast-asfr-age.csv"
