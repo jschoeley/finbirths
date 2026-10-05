@@ -17,7 +17,7 @@ paths <- list()
 paths$input <- list(
   population = "./dat/population/finnish_population_by_age_year_sex.csv",
   mortality = "./out/mortality-forecast-asdr-age_sex.csv",
-  fertility = "./out/fertility-forecast-asfr-age.csv",
+  fertility = "./out/fertility-forecast-birthrates-year_age_sim.csv",
   migration = "./out/migration-forecast-netmigration-agegroup_sex.csv",
   config.yaml = "./cfg/config.yaml",
   projection_function = "./src/population/ProjectPopulation.R"

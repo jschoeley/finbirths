@@ -22,8 +22,8 @@ paths$input <- list(
   asfrs_input = "./dat/fertility/fertility-download-birthrates-year_age.csv"
 )
 paths$output <- list(
-  asfrs_forecast = "./out/fertility-forecast-birthrates-year_age_sim.csv",
-  asfrs_forecast_plot = "./out/fertility-forecast-birthrates-year_age_sim.pdf"
+  asfrs_forecast = "./out/fertility-forecast-birthrates-year_agegroup_sim.csv",
+  asfrs_forecast_plot = "./out/fertility-forecast-birthrates-year_agegroup_sim.pdf"
 )
 
 source(paths$input$global)

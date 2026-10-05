@@ -27,15 +27,19 @@ library(ggplot2)
 setwd(".")
 paths <- list()
 paths$input <- list(
-  forecast_asfrs_5 = "./out/fertility-forecast-birthrates-year_age_sim.csv"
+  global = "./src/_global_objects.R",
+  QOSplit = "./src/fertility/QOSplit.R",
+  forecast_asfrs_5 = "./out/fertility-forecast-birthrates-year_agegroup_sim.csv"
 )
 paths$output <- list(
-  forecast_asfrs_1 = "./out/fertility-forecast-asfr-age.csv"
+  forecast_asfrs_1 = "./out/fertility-forecast-birthrates-year_age_sim.csv",
+  plot_asfrs_1 = "./out/fertility-forecast-birthrates-year_age_sim.svg"
 )
 
 config <- read_yaml("./cfg/config.yaml")
 
-source("./src/fertility/QOSplit.R")
+source(paths$input$global)
+source(paths$input$QOSplit)
 
 # constants specific to this analysis
 cnst <- within(list(), {
@@ -49,46 +53,35 @@ asfrs_5 <- read_csv(paths$input$forecast_asfrs_5)
 
 # Split ASFRs -------------------------------------------------------------
 
-# select a single year and simulation
-test_5 <-
-  asfrs_5 %>%
-  filter(h == 10, sim == 50) %>%
-  pull(asfr)
-
-# Split test data
-test_1 <-
-  QOSplit(Fx = test_5, L = cnst$age_groups, AgeInt = cnst$age_widths)
-
-# check results by aggregating age-groups again
-test_1 <-
-  test_1 %>%
-  mutate(Age_group = floor(Age / 5) * 5) %>%
-  group_by(Age_group) %>%
-  summarise(ASFR = mean(ASFR))
+cat("Split ASFRs into single ages\n")
 
 # split all years and simulations
 asfrs_1 <-
-  asfrs_5 %>%
-  group_by(h, sim) %>%
+  asfrs_5 |>
+  group_by(h, sim) |>
   group_modify(
     ~ {
       QOSplit(
         Fx = .x$asfr,
         L = cnst$age_groups,
         AgeInt = cnst$age_widths
-      ) %>%
+      ) |>
         rename(age = Age, asfr = ASFR)
     }
-  ) %>%
+  ) |>
   ungroup()
 
-asfrs_1 |>
+asfr_ungrouped_plot <-
+  asfrs_1 |>
   filter(h %in% c(1, 10, 20), sim %in% 1:200) |>
   ggplot() +
   geom_line(aes(x = age, y = asfr, group = sim), alpha = 0.1) +
-  facet_wrap(~h)
+  facet_wrap(~h, ncol = 1) +
+  labs(x = "Age", y = "Births per person-year") +
+  MyGGplotTheme()
 
 # Export ------------------------------------------------------------------
 
 # export results of analysis
 write_csv(asfrs_1, file = paths$output$forecast_asfrs_1)
+ExportSVG(asfr_ungrouped_plot, paths$output$plot_asfrs_1)
