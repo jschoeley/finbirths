@@ -21,7 +21,6 @@ paths$input <- list(
   deaths = "./out/mortality-projection-deaths-age_sex.csv",
   births = "./out/fertility-projection-births-maternal_age.csv",
   migration = "./out/migration-forecast-netmigration-agegroup_sex.csv",
-  pairing = "./out/population-projection-draw_pairing-component.csv",
   initial = "./dat/population/finnish_population_by_age_year_sex.csv",
   config.yaml = "./cfg/config.yaml",
   global_objects.R = "./src/_global_objects.R"
@@ -99,15 +98,6 @@ births <- ReadProjection(paths$input$births, "births", "maternal_age")
 
 # Reconstruct the migration used in each projection ------------------------
 
-pairing <- read_csv(paths$input$pairing, show_col_types = FALSE)
-stopifnot(
-  !anyNA(pairing),
-  nrow(pairing) == config$simulations$nsim,
-  !anyDuplicated(pairing$sim),
-  !anyDuplicated(pairing$migration_sim),
-  setequal(pairing$sim, seq_len(config$simulations$nsim)),
-  setequal(pairing$migration_sim, seq_len(config$simulations$nsim))
-)
 initial <- read_csv(paths$input$initial, show_col_types = FALSE) |>
   filter(year == config$forecast$jumpoff) |>
   mutate(age = pmin(age, 100)) |>
@@ -126,12 +116,11 @@ stopifnot(
 )
 
 migration_draws <- read_csv(paths$input$migration, show_col_types = FALSE) |>
-  rename(migration_sim = sim) |>
-  inner_join(select(pairing, sim, migration_sim), by = "migration_sim") |>
   transmute(year, sim, age_group = parse_number(age), sex, value = netmigration)
 stopifnot(
   !anyNA(migration_draws),
   all(is.finite(migration_draws$value)),
+  setequal(migration_draws$sim, seq_len(config$simulations$nsim)),
   !anyDuplicated(migration_draws[c("year", "sim", "age_group", "sex")]),
   nrow(migration_draws) == 16 * 2 * config$forecast$h * config$simulations$nsim
 )

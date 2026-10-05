@@ -1,6 +1,6 @@
 # Project Finnish population, deaths, and births for each stochastic path.
 #
-# Pair complete component paths reproducibly. Split grouped migration with
+# Match component paths by simulation ID. Split grouped migration with
 # fixed jump-off population weights, then apply annual two-sex Leslie matrices.
 # Single ages 0-99 are followed by an open 100+ class (stored as age 100).
 
@@ -25,8 +25,7 @@ paths$input <- list(
 paths$output <- list(
   population = "./out/population-projection-population-age_sex.csv",
   deaths = "./out/mortality-projection-deaths-age_sex.csv",
-  births = "./out/fertility-projection-births-maternal_age.csv",
-  pairing = "./out/population-projection-draw_pairing-component.csv"
+  births = "./out/fertility-projection-births-maternal_age.csv"
 )
 config <- read_yaml(paths$input$config.yaml)
 source(paths$input$projection_function)
@@ -114,16 +113,7 @@ migration <- ReadForecast(
 )
 stopifnot(all(mortality >= 0), all(fertility >= 0))
 
-# Pair paths without breaking within-component temporal or sex dependence.
-set.seed(config$simulations$seed)
-pairing <- tibble(
-  sim = seq_len(cnst$nsim),
-  mortality_sim = sample.int(cnst$nsim),
-  fertility_sim = sample.int(cnst$nsim),
-  migration_sim = sample.int(cnst$nsim)
-)
-
-# Project every paired path -----------------------------------------------
+# Project every simulation ID ---------------------------------------------
 
 population <- deaths <- array(
   NA_real_,
@@ -145,23 +135,20 @@ births <- array(
   )
 )
 for (sim in seq_len(cnst$nsim)) {
-  m <- pairing$mortality_sim[sim]
-  f <- pairing$fertility_sim[sim]
-  n <- pairing$migration_sim[sim]
   f_xtf <- matrix(0, length(cnst$ages), cnst$h)
-  f_xtf[match(cnst$maternal_ages, cnst$ages), ] <- fertility[,, 1, f]
-  n_xtm <- migration[migration_index, , 1, n] * migration_weights[, 1]
-  n_xtf <- migration[migration_index, , 2, n] * migration_weights[, 2]
+  f_xtf[match(cnst$maternal_ages, cnst$ages), ] <- fertility[,, 1, sim]
+  n_xtm <- migration[migration_index, , 1, sim] * migration_weights[, 1]
+  n_xtf <- migration[migration_index, , 2, sim] * migration_weights[, 2]
   # Preserve the supplied group totals, including negative net migration.
   for (group in seq_along(cnst$migration_ages)) {
     index <- migration_index == group
     stopifnot(
       max(abs(
-        colSums(n_xtm[index, , drop = FALSE]) - migration[group, , 1, n]
+        colSums(n_xtm[index, , drop = FALSE]) - migration[group, , 1, sim]
       )) <
         1e-8,
       max(abs(
-        colSums(n_xtf[index, , drop = FALSE]) - migration[group, , 2, n]
+        colSums(n_xtf[index, , drop = FALSE]) - migration[group, , 2, sim]
       )) <
         1e-8
     )
@@ -170,8 +157,8 @@ for (sim in seq_len(cnst$nsim)) {
     ProjectPopulation(
       p0[, 1],
       p0[, 2],
-      mortality[,, 1, m],
-      mortality[,, 2, m],
+      mortality[,, 1, sim],
+      mortality[,, 2, sim],
       f_xtf,
       n_xtm,
       n_xtf,
@@ -182,11 +169,8 @@ for (sim in seq_len(cnst$nsim)) {
     error = function(e) {
       stop(
         sprintf(
-          "Projection sim=%d (mortality=%d, fertility=%d, migration=%d): %s",
+          "Projection sim=%d: %s",
           sim,
-          m,
-          f,
-          n,
           conditionMessage(e)
         ),
         call. = FALSE
@@ -219,4 +203,3 @@ ExportProjection <- function(draws, measure, path) {
 ExportProjection(population, "population", paths$output$population)
 ExportProjection(deaths, "deaths", paths$output$deaths)
 ExportProjection(births, "births", paths$output$births)
-write_csv(pairing, paths$output$pairing)
