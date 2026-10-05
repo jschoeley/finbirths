@@ -1,9 +1,9 @@
 # Forecast the regional composition of Finnish births with stochastic draws.
 #
-# Fit a correlated random walk with drift to annual centered log-ratio (CLR)
-# changes through the jump-off year. Simulate Gaussian innovations using the
-# fitted covariance, then invert the CLR transform to obtain regional shares.
-# Drift and covariance are held fixed; draws represent process uncertainty.
+# Fit a correlated random walk with drift to changes in annual centered
+# log-ratio (CLR) regional composition of births through the jump-off year.
+# Simulate Gaussian innovations using the fitted covariance, then invert the
+# CLR transform to obtain regional shares.
 
 # Init --------------------------------------------------------------------
 
@@ -21,7 +21,7 @@ paths$input <- list(
   config.yaml = "./cfg/config.yaml"
 )
 paths$output <- list(
-  forecast = "./out/fertility-forecast-birth_share-region.csv"
+  forecast = "./out/fertility-forecast-birthshares-year_region_sim.csv"
 )
 
 # global configuration
@@ -29,14 +29,16 @@ config <- read_yaml(paths$input$config.yaml)
 
 # constants specific to this analysis
 cnst <- within(list(), {
-  jumpoff <- config$forecast$jumpoff
-  h <- config$forecast$h
-  nsim <- config$simulations$nsim
+  jumpoff = config$forecast$jumpoff
+  h = config$forecast$h
+  nsim = config$simulations$nsim
+  seed = config$simulations$seed
 })
 
-# Prepare annual compositions ---------------------------------------------
+# Input births by region and year -----------------------------------------
 
-births <- read_csv(paths$input$births) |>
+births <-
+  read_csv(paths$input$births) |>
   filter(year <= cnst$jumpoff) |>
   arrange(year, region)
 
@@ -60,28 +62,22 @@ stopifnot(
   cnst$nsim == as.integer(cnst$nsim)
 )
 
+# Calculate matrix of regional birth composition --------------------------
+
 # Rows are years, columns are regions in code order.
 birth_counts <- matrix(births$births, ncol = nregion, byrow = TRUE)
 shares <- birth_counts / rowSums(birth_counts)
-clr <- log(shares) - rowMeans(log(shares))
+clr <- log(shares) - rowMeans(log(shares)) # centered log ratio
 
-# Fit random walk with drift -----------------------------------------------
+# Fit random walk with drift ----------------------------------------------
 
 changes <- clr[-1, , drop = FALSE] - clr[-nrow(clr), , drop = FALSE]
 drift <- colMeans(changes)
 innovation_covariance <- cov(changes)
 
-# CLR vectors sum to zero, so their covariance is singular. An eigenvalue
-# square root allows simulation without requiring a Cholesky decomposition.
-decomposition <- eigen(innovation_covariance, symmetric = TRUE)
-covariance_root <- sweep(
-  decomposition$vectors,
-  2,
-  sqrt(pmax(decomposition$values, 0)),
-  FUN = "*"
-)
+# Simulate future regional compositions -----------------------------------
 
-# Simulate and invert CLR --------------------------------------------------
+cat("Forecast regional composition of births.\n")
 
 state <- matrix(
   clr[nrow(clr), ],
@@ -91,13 +87,31 @@ state <- matrix(
 )
 draws <- vector("list", cnst$h)
 
+# CLR vectors sum to zero, so their covariance is singular. This rules out
+# Cholesky decomposition to get to the root of the covariance matrix required
+# for multivariate normal simulation. However, eigenvalue decomposition does
+# not require the matrix to be positive-definite.
+# https://stats.stackexchange.com/a/179275
+decomposition <- eigen(innovation_covariance, symmetric = TRUE)
+covariance_root <- sweep(
+  decomposition$vectors,
+  2,
+  sqrt(pmax(decomposition$values, 0)),
+  FUN = "*"
+)
+
 for (h in seq_len(cnst$h)) {
-  innovations <- matrix(rnorm(cnst$nsim * nregion), nrow = cnst$nsim) %*%
+  set.seed(cnst$seed + h)
+  innovations <-
+    matrix(rnorm(cnst$nsim * nregion), nrow = cnst$nsim) %*%
     t(covariance_root)
   state <- sweep(state + innovations, 2, drift, FUN = "+")
-  state <- state - rowMeans(state)
 
-  # Subtract each draw's maximum before exponentiation for numerical stability.
+  # Row means should already be close to 0, we subtract again to
+  # enforece sum to 0 despite small numerical errors.
+  state <- state - rowMeans(state)
+  # Recover proportions using numerically stable softmax.
+  # https://en.wikipedia.org/wiki/Softmax_function#Numerical_algorithms
   weights <- exp(state - apply(state, 1, max))
   proportions <- weights / rowSums(weights)
 
