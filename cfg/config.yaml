@@ -42,6 +42,7 @@ regions:
   MK21: Åland
 # figure specifications
 figspec:
+  forecast: { probs: [0.1, 0.9], npaths: 10 }
   dimensions: { width: 180 }
   colors:
     sex: { 'Male': '#004b87', 'Female': '#c60c30' }

@@ -1,7 +1,7 @@
 # Plot observed Finnish international net migration and its Markov-shock forecast.
 #
 # Summarise Markov-shock forecast paths using
-# the median and pointwise 95% prediction interval for every age group and sex.
+# the median, pointwise 80% prediction interval, and ten paths by age and sex.
 
 # Init --------------------------------------------------------------------
 
@@ -55,14 +55,7 @@ observed <- read_csv(paths$input$netmigration, show_col_types = FALSE) |>
     sex = factor(sex, levels = cnst$sexes)
   )
 
-forecast <- read_csv(paths$input$forecast, show_col_types = FALSE) |>
-  group_by(year, age, sex) |>
-  summarise(
-    median = median(netmigration),
-    lower = quantile(netmigration, 0.025),
-    upper = quantile(netmigration, 0.975),
-    .groups = "drop"
-  ) |>
+draws <- read_csv(paths$input$forecast, show_col_types = FALSE) |>
   mutate(
     age = factor(
       age,
@@ -72,6 +65,11 @@ forecast <- read_csv(paths$input$forecast, show_col_types = FALSE) |>
     sex = recode(sex, Males = "Male", Females = "Female"),
     sex = factor(sex, levels = cnst$sexes)
   )
+
+forecast <- draws |>
+  group_by(year, age, sex) |>
+  SummariseForecast("netmigration", config$figspec$forecast$probs)
+forecast_paths <- filter(draws, sim <= config$figspec$forecast$npaths)
 
 stopifnot(
   !anyNA(observed),
@@ -96,6 +94,12 @@ jumpoff <- observed |>
 
 forecast <- bind_rows(jumpoff, forecast) |>
   arrange(age, sex, year)
+forecast_paths <- bind_rows(
+  forecast_paths,
+  bind_rows(lapply(seq_len(config$figspec$forecast$npaths), function(sim) {
+    observed |> filter(year == config$forecast$jumpoff) |> mutate(sim = sim)
+  }))
+)
 
 # Plot --------------------------------------------------------------------
 
@@ -106,6 +110,11 @@ plot_forecast_netmigration <-
     data = forecast,
     aes(x = year, ymin = lower, ymax = upper, fill = sex),
     alpha = 0.2
+  ) +
+  geom_line(
+    data = forecast_paths,
+    aes(year, netmigration, colour = sex, group = interaction(sex, sim)),
+    alpha = 0.3, linewidth = 0.2
   ) +
   geom_line(
     data = observed,
@@ -146,7 +155,7 @@ plot_forecast_netmigration <-
     linetype = NULL,
     caption = paste(
       "Source: Statistics Finland, table 11a7; Markov-shock forecasts.",
-      "Median and pointwise 95% prediction interval."
+      ForecastLabel(config), sep = "\n"
     )
   ) +
   MyGGplotTheme() +

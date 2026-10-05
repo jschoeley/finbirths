@@ -1,6 +1,7 @@
 # Benchmark Finland's national projections against WPP 2024 medium.
 #
-# Sum within each simulation before computing pointwise 5th–95th percentiles.
+# Sum within each simulation before computing medians and 80% intervals.
+# Show ten complete paths alongside each summary.
 # Align end-year stocks with WPP's following January and convert thousands to
 # persons/events. Compare levels and changes from each source's own baseline.
 # WPP agreement is a model comparison, not a test of predictive accuracy.
@@ -80,11 +81,16 @@ ReadNational <- function(path, measure, nseries) {
     setequal(totals$sim, seq_len(cnst$nsim)),
     nrow(totals) == (length(cnst$years) - 1) * cnst$nsim
   )
-  totals |>
-    group_by(year) |>
-    summarise(lower = quantile(value, 0.05), median = median(value),
-              upper = quantile(value, 0.95), .groups = "drop") |>
-    mutate(measure = measure)
+  list(
+    summary = totals |>
+      group_by(year) |>
+      SummariseForecast("value", config$figspec$forecast$probs) |>
+      mutate(measure = measure),
+    paths = totals |>
+      filter(sim <= config$figspec$forecast$npaths) |>
+      select(year, sim, value) |>
+      mutate(measure = measure)
+  )
 }
 
 baselines <- bind_rows(lapply(cnst$measures, function(measure) {
@@ -94,12 +100,19 @@ baselines <- bind_rows(lapply(cnst$measures, function(measure) {
   stopifnot(nrow(data) > 0, all(is.finite(data[[measure]])))
   tibble(measure = measure, our_baseline = sum(data[[measure]]))
 }))
-ours <- bind_rows(lapply(cnst$measures, function(measure) {
+our_results <- lapply(cnst$measures, function(measure) {
   ReadNational(paths$input[[measure]], measure, cnst$nseries[[measure]])
-})) |>
+})
+ours <- bind_rows(lapply(our_results, `[[`, "summary")) |>
   bind_rows(baselines |>
     transmute(year = cnst$jumpoff, measure,
               lower = our_baseline, median = our_baseline, upper = our_baseline))
+
+our_paths <- bind_rows(lapply(our_results, `[[`, "paths")) |>
+  bind_rows(bind_rows(lapply(seq_len(config$figspec$forecast$npaths), function(sim) {
+    baselines |> transmute(year = cnst$jumpoff, measure, sim = sim, value = our_baseline)
+  }))) |>
+  left_join(baselines, by = "measure", relationship = "many-to-one")
 
 # Align WPP dates and units ------------------------------------------------
 
@@ -156,16 +169,21 @@ stopifnot(
 
 # Plot --------------------------------------------------------------------
 
-PlotComparison <- function(data, change = FALSE) {
+PlotComparison <- function(data, draws = our_paths, change = FALSE) {
   if (change) {
     data <- data |>
       mutate(lower = lower_change, median = median_change,
              upper = upper_change, wpp = wpp_change)
+    draws <- mutate(draws, value = value - our_baseline)
   }
   data <- data |>
     mutate(measure = factor(measure, levels = cnst$measures, labels = cnst$labels))
+  draws <- draws |>
+    mutate(measure = factor(measure, levels = cnst$measures, labels = cnst$labels))
   ggplot(data, aes(year)) +
     geom_ribbon(aes(ymin = lower, ymax = upper), fill = cnst$colors$pi) +
+    geom_line(data = draws, aes(y = value, group = sim),
+              color = cnst$colors$ours, alpha = 0.3, linewidth = 0.2) +
     geom_line(aes(y = median, color = "Our projection"), linewidth = 0.5) +
     geom_line(aes(y = wpp, color = "WPP 2024 medium"), linewidth = 0.5,
               linetype = "dashed") +
@@ -178,7 +196,7 @@ PlotComparison <- function(data, change = FALSE) {
         "Persons / annual events", color = NULL,
       caption = paste(
         "Source: Statistics Finland, tables 11rd, 12dy, 12ds, 12ag and 11a7; UN WPP 2024 medium.",
-        "Our median and pointwise 5th–95th percentiles; WPP medium trajectory.",
+        ForecastLabel(config), "Dashed: WPP medium trajectory.",
         "Population: 31 December, aligned to WPP 1 January of the next year.",
         sprintf("Our %d baseline is observed; WPP uses its own baseline.", cnst$jumpoff),
         "Agreement with WPP is not predictive accuracy.", sep = "\n"

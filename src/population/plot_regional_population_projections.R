@@ -97,12 +97,7 @@ stopifnot(
 )
 birth_intervals <- births |>
   group_by(year, region) |>
-  summarise(
-    lower = quantile(births, cnst$probs[1]),
-    median = median(births),
-    upper = quantile(births, cnst$probs[3]),
-    .groups = "drop"
-  ) |>
+  SummariseForecast("births", config$figspec$forecast$probs) |>
   bind_rows(observed |>
     transmute(year = cnst$jumpoff, region,
               lower = baseline, median = baseline, upper = baseline))
@@ -174,10 +169,21 @@ map <- ggplot(map_data) +
 regional_births <- birth_intervals |>
   left_join(st_drop_geometry(regions), by = "region",
             relationship = "many-to-one")
-timeseries <- ggplot(regional_births, aes(year, median)) +
+birth_paths <- births |>
+  filter(sim <= config$figspec$forecast$npaths) |>
+  select(year, region, sim, births) |>
+  bind_rows(bind_rows(lapply(seq_len(config$figspec$forecast$npaths), function(sim) {
+    observed |> transmute(year = cnst$jumpoff, region, sim = sim, births = baseline)
+  }))) |>
+  left_join(st_drop_geometry(regions), by = "region", relationship = "many-to-one")
+
+PlotRegionalBirths <- function(data, draws) {
+  ggplot(data, aes(year, median)) +
   geom_ribbon(aes(ymin = lower, ymax = upper),
               fill = config$figspec$colors$forecast$pi) +
-  geom_line(color = config$figspec$colors$forecast$median, linewidth = 0.4) +
+  geom_line(data = draws, aes(y = births, group = sim),
+            color = config$figspec$colors$forecast$median, alpha = 0.3, linewidth = 0.2) +
+  geom_line(color = config$figspec$colors$forecast$median, linewidth = 0.5) +
   geom_point(data = function(data) filter(data, year == cnst$jumpoff), size = 0.6) +
   facet_wrap(~region_name, ncol = 4, scales = "free_y") +
   scale_x_continuous(breaks = c(cnst$jumpoff, 2035, cnst$target)) +
@@ -186,13 +192,15 @@ timeseries <- ggplot(regional_births, aes(year, median)) +
     x = "Year", y = "Births",
     caption = paste(
       cnst$source,
-      "Median and pointwise 5th–95th percentiles; separate y-scales.",
+      ForecastLabel(config), "Separate y-scales.",
       sprintf("Points: observed %d births. Forecast totals sum all maternal ages.", cnst$jumpoff),
       sep = "\n"
     )
   ) +
   MyGGplotTheme() +
   theme(strip.text = element_text(size = 7))
+}
+timeseries <- PlotRegionalBirths(regional_births, birth_paths)
 
 # Plot absolute changes from observed jump-off births ---------------------
 
@@ -200,14 +208,17 @@ timeseries <- ggplot(regional_births, aes(year, median)) +
 absolute_changes <- regional_births |>
   left_join(observed, by = "region", relationship = "many-to-one") |>
   mutate(across(c(lower, median, upper), ~ .x - baseline))
-absolute_change <- timeseries %+% absolute_changes +
+absolute_paths <- birth_paths |>
+  left_join(observed, by = "region", relationship = "many-to-one") |>
+  mutate(births = births - baseline)
+absolute_change <- PlotRegionalBirths(absolute_changes, absolute_paths) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50",
              linewidth = 0.3) +
   labs(
     y = sprintf("Births minus %d births", cnst$jumpoff),
     caption = paste(
       cnst$source,
-      "Median and pointwise 5th–95th percentiles; separate y-scales.",
+      ForecastLabel(config), "Separate y-scales.",
       sprintf("Zero denotes no change from observed %d births.", cnst$jumpoff),
       sep = "\n"
     )

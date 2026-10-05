@@ -1,7 +1,8 @@
 # Plot forecast and observed Finnish age-group fertility rates.
 #
 # Read saved PPS forecast paths and observed Statistics Finland rates.
-# Convert observed rates to births per person-year and show up to 250 paths.
+# Convert observed rates to births per person-year; show median, 80% interval,
+# and ten coherent forecast paths.
 
 # Init --------------------------------------------------------------------
 
@@ -54,21 +55,28 @@ obs_asfrs <- read_csv(paths$input$observed) |>
   mutate(asfr = asfr * cnst$asfr_scaler, model = "observed", sim = NA) |>
   relocate(year, age, model, sim, asfr)
 
-asfrs_plot <- rbind(obs_asfrs, sim_asfrs_plot)
+forecast_summary <- sim_asfrs_plot |>
+  group_by(year, age) |>
+  SummariseForecast("asfr", config$figspec$forecast$probs)
+forecast_paths <- filter(sim_asfrs_plot, sim <= config$figspec$forecast$npaths)
 
 # Plot --------------------------------------------------------------------
 
 plot_asfrs_forecast_obs <-
-  ggplot(asfrs_plot, aes(x = year, y = asfr)) +
+  ggplot() +
+  geom_ribbon(
+    data = forecast_summary, aes(year, ymin = lower, ymax = upper),
+    fill = config$figspec$colors$forecast$pi
+  ) +
   geom_line(
-    data = subset(asfrs_plot, model == "PPS" & sim <= 250),
-    aes(group = sim),
-    alpha = 0.035
+    data = forecast_paths, aes(year, asfr, group = sim),
+    colour = config$figspec$colors$forecast$median, alpha = 0.3, linewidth = 0.2
   ) +
-  geom_point(
-    data = subset(asfrs_plot, model == "observed"),
-    size = 0.2
+  geom_line(
+    data = forecast_summary, aes(year, median),
+    colour = config$figspec$colors$forecast$median, linewidth = 0.5
   ) +
+  geom_point(data = obs_asfrs, aes(year, asfr), size = 0.2) +
   facet_wrap(~age, nrow = 4) +
   geom_vline(
     xintercept = 2025,
@@ -82,7 +90,8 @@ plot_asfrs_forecast_obs <-
   labs(
     x = "Year",
     y = "Births per person-year",
-    caption = "Source: Statistics Finland, table 12ds; PPS forecasts using pfs (up to 250 paths shown)."
+    caption = paste("Source: Statistics Finland, table 12ds; PPS forecasts using pfs.",
+                    ForecastLabel(config), sep = "\n")
   ) +
   MyGGplotTheme()
 

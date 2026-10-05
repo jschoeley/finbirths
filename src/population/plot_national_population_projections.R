@@ -1,7 +1,7 @@
 # Plot national population projections and demographic components.
 #
 # Sum within each simulation before calculating total medians and pointwise
-# 95% intervals. Show age-specific intervals at selected projection years.
+# 80% intervals. Show ten paths and age profiles at selected projection years.
 # Reconstruct single-age migration using the projection's fixed age weights.
 
 # Init --------------------------------------------------------------------
@@ -49,21 +49,15 @@ cnst <- within(list(), {
     "Annual net migration"
   )
   colors <- unlist(config$figspec$colors$sex)
-  interval_label <- "Median and pointwise 95% interval across projection paths"
-  profile_label <- "Solid: median; dashed: pointwise 5th and 95th percentiles"
+  interval_label <- ForecastLabel(config)
+  profile_label <- ForecastLabel(config)
   source <- "Source: Statistics Finland, tables 11rd, 12ds, 12ag and 11a7; our stochastic projections."
 })
 
 # Prepare projection summaries --------------------------------------------
 
-SummariseIntervals <- function(data, probs = c(0.025, 0.975)) {
-  summarise(
-    data,
-    median = median(value),
-    lower = quantile(value, probs[1]),
-    upper = quantile(value, probs[2]),
-    .groups = "drop"
-  )
+SummariseIntervals <- function(data) {
+  SummariseForecast(data, "value", config$figspec$forecast$probs)
 }
 
 ReadProjection <- function(path, measure, age_column = "age") {
@@ -89,7 +83,9 @@ ReadProjection <- function(path, measure, age_column = "age") {
     ages = data |>
       filter(year %in% cnst$years) |>
       group_by(year, age, sex) |>
-      SummariseIntervals(probs = c(0.05, 0.95))
+      SummariseIntervals(),
+    paths = data |>
+      filter(year %in% cnst$years, sim <= config$figspec$forecast$npaths)
   )
 }
 
@@ -134,13 +130,18 @@ migration_totals <- migration_draws |>
 migration_ages <- migration_draws |>
   filter(year %in% cnst$years) |>
   group_by(year, age_group, sex) |>
-  SummariseIntervals(probs = c(0.05, 0.95)) |>
+  SummariseIntervals() |>
   inner_join(
     weights,
     by = c("age_group", "sex"),
     relationship = "many-to-many"
   ) |>
   mutate(across(c(median, lower, upper), ~ .x * weight))
+
+migration_paths <- migration_draws |>
+  filter(year %in% cnst$years, sim <= config$figspec$forecast$npaths) |>
+  inner_join(weights, by = c("age_group", "sex"), relationship = "many-to-many") |>
+  mutate(value = value * weight)
 
 # Check that these migration draws match the projection's national balance.
 balance <- population$totals |>
@@ -166,12 +167,13 @@ stopifnot(
   all(abs(balance$error) < 1e-6)
 )
 
-totals <- bind_rows(
+total_draws <- bind_rows(
   mutate(population$totals, measure = cnst$measures[1]),
   mutate(births$totals, measure = cnst$measures[2]),
   mutate(deaths$totals, measure = cnst$measures[3]),
   mutate(migration_totals, measure = cnst$measures[4])
-) |>
+)
+totals <- total_draws |>
   group_by(year, measure) |>
   SummariseIntervals() |>
   mutate(measure = factor(measure, levels = cnst$measures))
@@ -196,6 +198,9 @@ plot_totals <- ggplot(totals, aes(year, median)) +
     aes(ymin = lower, ymax = upper),
     fill = config$figspec$colors$forecast$pi
   ) +
+  geom_line(data = filter(total_draws, sim <= config$figspec$forecast$npaths),
+            aes(y = value, group = sim),
+            colour = config$figspec$colors$forecast$median, alpha = 0.3, linewidth = 0.2) +
   geom_line(colour = config$figspec$colors$forecast$median, linewidth = 0.5) +
   facet_wrap(~measure, ncol = 2, scales = "free_y") +
   scale_y_continuous(labels = Thousands) +
@@ -210,7 +215,7 @@ plot_totals <- ggplot(totals, aes(year, median)) +
 
 # Population and death pyramids -------------------------------------------
 
-PlotPyramid <- function(data, caption) {
+PlotPyramid <- function(data, draws, caption) {
   data <- data |>
     mutate(
       sex = factor(
@@ -222,11 +227,18 @@ PlotPyramid <- function(data, caption) {
       right = if_else(sex == "Male", -lower, upper)
     ) |>
     arrange(year, sex, age)
-  bound <- max(data$upper) * 1.05
+  draws <- draws |>
+    mutate(sex = factor(recode(sex, Males = "Male", Females = "Female"),
+                        levels = c("Male", "Female")),
+           centre = if_else(sex == "Male", -value, value)) |>
+    arrange(year, sex, sim, age)
+  bound <- max(c(data$upper, draws$value)) * 1.05
   ggplot(data, aes(y = age, colour = sex, group = sex)) +
+    geom_ribbon(aes(xmin = left, xmax = right, fill = sex), orientation = "y",
+                colour = NA, alpha = 0.2) +
+    geom_path(data = draws, aes(x = centre, group = interaction(sex, sim)),
+              alpha = 0.3, linewidth = 0.2) +
     geom_path(aes(x = centre), linewidth = 0.5) +
-    geom_path(aes(x = left), linetype = "dashed", linewidth = 0.3) +
-    geom_path(aes(x = right), linetype = "dashed", linewidth = 0.3) +
     geom_vline(xintercept = 0, colour = "grey60") +
     facet_wrap(~year, nrow = 1) +
     scale_x_continuous(
@@ -239,21 +251,22 @@ PlotPyramid <- function(data, caption) {
       labels = c(0, 20, 40, 60, 80, "100+")
     ) +
     scale_colour_manual(values = cnst$colors) +
+    scale_fill_manual(values = cnst$colors) +
     labs(
       x = "People (thousands); males left, females right",
       y = "Age",
-      colour = "Sex",
+      colour = "Sex", fill = "Sex",
       caption = paste(cnst$source, cnst$profile_label, caption, sep = "\n")
     ) +
     MyGGplotTheme(axis = "xy") +
     theme(legend.position = "bottom")
 }
 plot_population <- PlotPyramid(
-  population$ages,
+  population$ages, population$paths,
   "Year-end population; age 100 represents the open 100+ class."
 )
 plot_deaths <- PlotPyramid(
-  deaths$ages,
+  deaths$ages, deaths$paths,
   "Beginning-year age; newborn deaths included at age 0. Age 100 denotes 100+."
 )
 
@@ -263,19 +276,12 @@ plot_births <- ggplot(
   arrange(births$ages, year, age),
   aes(y = age, group = year)
 ) +
+  geom_ribbon(aes(xmin = lower, xmax = upper), orientation = "y",
+              fill = config$figspec$colors$forecast$pi) +
+  geom_path(data = arrange(births$paths, year, sim, age),
+            aes(x = value, group = sim), colour = cnst$colors["Female"],
+            alpha = 0.3, linewidth = 0.2) +
   geom_path(aes(x = median), colour = cnst$colors["Female"], linewidth = 0.5) +
-  geom_path(
-    aes(x = lower),
-    colour = cnst$colors["Female"],
-    linetype = "dashed",
-    linewidth = 0.3
-  ) +
-  geom_path(
-    aes(x = upper),
-    colour = cnst$colors["Female"],
-    linetype = "dashed",
-    linewidth = 0.3
-  ) +
   facet_wrap(~year, nrow = 1) +
   scale_x_continuous(labels = Thousands, n.breaks = 4) +
   scale_y_continuous(breaks = seq(15, 49, 5)) +
@@ -297,13 +303,19 @@ migration_ages <- migration_ages |>
     )
   ) |>
   arrange(year, sex, age)
+migration_paths <- migration_paths |>
+  mutate(sex = factor(recode(sex, Males = "Male", Females = "Female"),
+                      levels = c("Male", "Female"))) |>
+  arrange(year, sex, sim, age)
 plot_migration <- ggplot(
   migration_ages,
   aes(y = age, colour = sex, group = sex)
 ) +
+  geom_ribbon(aes(xmin = lower, xmax = upper, fill = sex), orientation = "y",
+              colour = NA, alpha = 0.2) +
+  geom_path(data = migration_paths, aes(x = value, group = interaction(sex, sim)),
+            alpha = 0.3, linewidth = 0.2) +
   geom_path(aes(x = median), linewidth = 0.5) +
-  geom_path(aes(x = lower), linetype = "dashed", linewidth = 0.3) +
-  geom_path(aes(x = upper), linetype = "dashed", linewidth = 0.3) +
   geom_vline(xintercept = 0, colour = "grey40", linetype = "dotted") +
   facet_grid(sex ~ year) +
   scale_x_continuous(labels = Thousands, n.breaks = 4) +
@@ -312,6 +324,7 @@ plot_migration <- ggplot(
     labels = c(0, 20, 40, 60, 80, "100+")
   ) +
   scale_colour_manual(values = cnst$colors) +
+  scale_fill_manual(values = cnst$colors) +
   labs(
     x = "Annual net migration (thousands; signed)",
     y = "Age",

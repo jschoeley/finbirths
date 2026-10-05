@@ -172,6 +172,27 @@ MyGGplotTheme <-
     )
   }
 
+# Forecast summaries ------------------------------------------------------
+
+SummariseForecast <- function(data, measure, probs) {
+  dplyr::summarise(
+    data,
+    median = median(.data[[measure]]),
+    lower = quantile(.data[[measure]], probs[1]),
+    upper = quantile(.data[[measure]], probs[2]),
+    .groups = "drop"
+  )
+}
+
+ForecastLabel <- function(config) {
+  sprintf(
+    "Median, pointwise %.0f%% prediction interval, and %d paths (sample IDs 1–%d).",
+    100 * diff(unlist(config$figspec$forecast$probs)),
+    config$figspec$forecast$npaths,
+    config$figspec$forecast$npaths
+  )
+}
+
 # Global functions figures ------------------------------------------------
 
 ExportSVG <- function(

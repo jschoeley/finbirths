@@ -1,7 +1,7 @@
 # Plot observed and forecast regional proportions of Finnish births.
 #
 # Summarise forecast draws on the proportion scale using the median and
-# pointwise 10th and 90th percentiles, with one facet per maakunta.
+# pointwise 10th and 90th percentiles, plus ten paths per maakunta.
 
 # Init --------------------------------------------------------------------
 
@@ -44,14 +44,11 @@ observed <- read_csv(paths$input$births) |>
   mutate(share = births / sum(births)) |>
   ungroup()
 
-forecast <- read_csv(paths$input$forecast) |>
+draws <- read_csv(paths$input$forecast)
+forecast_paths <- filter(draws, sim <= config$figspec$forecast$npaths)
+forecast <- draws |>
   group_by(year, region) |>
-  summarise(
-    median = median(share),
-    lower = quantile(share, 0.1),
-    upper = quantile(share, 0.9),
-    .groups = "drop"
-  )
+  SummariseForecast("share", config$figspec$forecast$probs)
 
 # Anchor the forecast line and ribbon at the observed jump-off composition.
 jumpoff <- observed |>
@@ -60,6 +57,12 @@ jumpoff <- observed |>
 
 forecast <- bind_rows(jumpoff, forecast) |>
   arrange(region, year)
+forecast_paths <- bind_rows(
+  forecast_paths,
+  bind_rows(lapply(seq_len(config$figspec$forecast$npaths), function(sim) {
+    observed |> filter(year == config$forecast$jumpoff) |> mutate(sim = sim)
+  }))
+)
 
 # Plot --------------------------------------------------------------------
 
@@ -69,6 +72,10 @@ plot_forecast_regioncomposition <-
     data = forecast,
     aes(x = year, ymin = lower, ymax = upper),
     fill = config$figspec$colors$forecast$pi
+  ) +
+  geom_line(
+    data = forecast_paths, aes(year, share, group = interaction(region, sim)),
+    colour = config$figspec$colors$forecast$median, alpha = 0.3, linewidth = 0.2
   ) +
   geom_line(
     data = observed,
@@ -107,7 +114,8 @@ plot_forecast_regioncomposition <-
     colour = NULL,
     caption = paste(
       "Source: Statistics Finland, table 12dy; compositional random-walk forecasts.",
-      "Median and pointwise 80% interval; regional y-scales. Boundaries: 1 January 2026."
+      ForecastLabel(config),
+      "Regional y-scales. Boundaries: 1 January 2026.", sep = "\n"
     )
   ) +
   MyGGplotTheme() +

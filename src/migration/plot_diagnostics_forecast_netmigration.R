@@ -2,7 +2,7 @@
 #
 # Read the saved fit rather than refitting. Show robust shock detection,
 # baseline factors, residuals, shock allocation, and simulated shock episodes.
-# Export a separate plot of five coherent age-sex forecast paths.
+# Forecast displays show medians, 80% intervals, and ten coherent paths.
 
 # Init --------------------------------------------------------------------
 
@@ -40,7 +40,7 @@ model <- readRDS(paths$input$model)
 cnst <- within(list(), {
   age_groups <- model$cnst$age_groups
   age_labels <- c(age_groups[-length(age_groups)], "75+")
-  npath <- 5
+  npath <- config$figspec$forecast$npaths
   colors <- unlist(config$figspec$colors$sex)
   source <- "Source: Statistics Finland, table 11a7; fitted Markov-shock model and simulations."
 })
@@ -266,7 +266,7 @@ observed <- model$observed |>
   )
 forecast_median <- forecast |>
   group_by(year, age, sex) |>
-  summarise(netmigration = median(netmigration), .groups = "drop")
+  SummariseForecast("netmigration", config$figspec$forecast$probs)
 forecast_paths <- filter(forecast, sim <= cnst$npath)
 # Connect each path to the observed jump-off; forecast values are unchanged.
 jumpoff <- filter(observed, year == model$config$forecast$jumpoff)
@@ -274,7 +274,14 @@ forecast_paths <- bind_rows(
   forecast_paths,
   bind_rows(lapply(seq_len(cnst$npath), function(i) mutate(jumpoff, sim = i)))
 )
+forecast_median <- bind_rows(
+  forecast_median,
+  jumpoff |> transmute(year, age, sex, median = netmigration,
+                        lower = netmigration, upper = netmigration)
+)
 plot_paths <- ggplot() +
+  geom_ribbon(data = forecast_median,
+              aes(year, ymin = lower, ymax = upper, fill = sex), alpha = 0.2) +
   geom_hline(yintercept = 0, colour = "grey60", linetype = "dotted") +
   geom_line(
     data = forecast_paths,
@@ -284,8 +291,7 @@ plot_paths <- ggplot() +
   ) +
   geom_line(
     data = forecast_median,
-    aes(year, netmigration, colour = sex),
-    linetype = "dashed",
+    aes(year, median, colour = sex),
     linewidth = 0.5
   ) +
   geom_line(
@@ -300,12 +306,12 @@ plot_paths <- ggplot() +
   ) +
   facet_wrap(~age, ncol = 4, scales = "free_y", labeller = label_both) +
   scale_colour_manual(values = cnst$colors) +
+  scale_fill_manual(values = cnst$colors) +
   labs(
     x = "Year",
     y = "Net migration",
-    colour = "Sex",
-    caption = paste(cnst$source,
-                    "Five paths per age-sex series; dashed forecast medians (not a backtest).")
+    colour = "Sex", fill = "Sex",
+    caption = paste(cnst$source, ForecastLabel(config), "Not a backtest.", sep = "\n")
   ) +
   MyGGplotTheme() +
   theme(legend.position = "bottom")
@@ -314,17 +320,25 @@ totals <- state_paths |>
     baseline = as.vector(model$sim_baseline),
     total = baseline + shock * model$shock_magnitude
   )
-plot_totals <- ggplot(filter(totals, sim <= 6), aes(year)) +
-  geom_line(aes(y = baseline), colour = "grey50") +
-  geom_line(aes(y = total), colour = config$figspec$colors$forecast$median) +
-  facet_wrap(~sim, ncol = 2, labeller = label_both) +
+total_draws <- totals |>
+  tidyr::pivot_longer(c(baseline, total), names_to = "component", values_to = "netmigration")
+total_summary <- total_draws |>
+  group_by(year, component) |>
+  SummariseForecast("netmigration", config$figspec$forecast$probs)
+plot_totals <- ggplot(total_summary, aes(year, median, colour = component, fill = component)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), colour = NA, alpha = 0.2) +
+  geom_line(data = filter(total_draws, sim <= cnst$npath),
+            aes(y = netmigration, group = sim), alpha = 0.3, linewidth = 0.2) +
+  geom_line(linewidth = 0.5) +
+  facet_wrap(~component, ncol = 2,
+             labeller = as_labeller(c(baseline = "Ordinary baseline", total = "Including shock excess"))) +
+  scale_colour_manual(values = c(baseline = "grey50", total = config$figspec$colors$forecast$median)) +
+  scale_fill_manual(values = c(baseline = "grey50", total = config$figspec$colors$forecast$median)) +
   labs(
-    caption = paste(cnst$source,
-                    "Grey: ordinary baseline; blue: baseline plus positive episode excess."),
-    x = "Year",
-    y = "Net migration"
+    caption = paste(cnst$source, ForecastLabel(config), sep = "\n"),
+    x = "Year", y = "Net migration"
   ) +
-  MyGGplotTheme()
+  MyGGplotTheme(show_legend = FALSE)
 
 # Export ------------------------------------------------------------------
 

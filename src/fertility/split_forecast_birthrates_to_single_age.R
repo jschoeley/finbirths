@@ -71,17 +71,23 @@ asfrs_1 <-
   ) |>
   ungroup()
 
-asfr_ungrouped_plot <-
-  asfrs_1 |>
-  filter(h %in% c(1, 10, 20), sim %in% 1:200) |>
-  ggplot() +
-  geom_line(aes(x = age, y = asfr, group = sim), alpha = 0.1) +
+plot_draws <- filter(asfrs_1, h %in% c(1, 10, 20))
+forecast_summary <- plot_draws |>
+  group_by(h, age) |>
+  SummariseForecast("asfr", config$figspec$forecast$probs)
+forecast_paths <- filter(plot_draws, sim <= config$figspec$forecast$npaths)
+asfr_ungrouped_plot <- ggplot(forecast_summary, aes(age, median)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), fill = config$figspec$colors$forecast$pi) +
+  geom_line(data = forecast_paths, aes(age, asfr, group = sim),
+            colour = config$figspec$colors$forecast$median, alpha = 0.3, linewidth = 0.2) +
+  geom_line(colour = config$figspec$colors$forecast$median, linewidth = 0.5) +
   facet_wrap(~h, ncol = 1) +
   labs(
     x = "Age", y = "Births per person-year",
     caption = paste(
       "Source: Statistics Finland, table 12ds; PPS forecasts using pfs.",
-      "Single ages: quadratic optimization (Michalski et al., 2018)."
+      "Single ages: quadratic optimization (Michalski et al., 2018).",
+      ForecastLabel(config), sep = "\n"
     )
   ) +
   MyGGplotTheme()

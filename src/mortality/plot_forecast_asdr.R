@@ -1,7 +1,7 @@
 # Plot observed and forecast national age- and sex-specific death rates.
 #
-# Summarise Lee-Carter draws using the median and pointwise 95% prediction
-# interval, and derive period life expectancy at birth from each rate schedule.
+# Show Lee-Carter medians, pointwise 80% prediction intervals, and ten paths.
+# Derive period life expectancy at birth separately for each rate schedule.
 
 # Init --------------------------------------------------------------------
 
@@ -93,12 +93,7 @@ forecast <- read_csv(paths$input$forecast, show_col_types = FALSE) |>
 forecast_asdr <- forecast |>
   filter(age %in% cnst$selected_ages) |>
   group_by(year, age, sex) |>
-  summarise(
-    median = median(asdr),
-    lower = quantile(asdr, 0.025),
-    upper = quantile(asdr, 0.975),
-    .groups = "drop"
-  )
+  SummariseForecast("asdr", config$figspec$forecast$probs)
 
 jumpoff_asdr <- observed |>
   filter(
@@ -110,6 +105,12 @@ jumpoff_asdr <- observed |>
 forecast_asdr <- bind_rows(jumpoff_asdr, forecast_asdr) |>
   mutate(sex = factor(sex, levels = cnst$sexes)) |>
   arrange(age, sex, year)
+
+asdr_paths <- filter(forecast, age %in% cnst$selected_ages,
+                     sim <= config$figspec$forecast$npaths) |>
+  bind_rows(bind_rows(lapply(seq_len(config$figspec$forecast$npaths), function(sim) {
+    jumpoff_asdr |> transmute(year, age, sex, asdr = median, sim = sim)
+  })))
 
 # Calculate life expectancy -----------------------------------------------
 
@@ -126,7 +127,7 @@ observed_life_expectancy <- observed_life_rates |>
   ) |>
   summarise(e0 = sum(person_years), .groups = "drop")
 
-forecast_life_expectancy <- forecast |>
+life_expectancy_draws <- forecast |>
   arrange(sex, sim, year, age) |>
   group_by(year, sex, sim) |>
   mutate(
@@ -137,14 +138,10 @@ forecast_life_expectancy <- forecast |>
       survivors / asdr
     )
   ) |>
-  summarise(e0 = sum(person_years), .groups = "drop") |>
+  summarise(e0 = sum(person_years), .groups = "drop")
+forecast_life_expectancy <- life_expectancy_draws |>
   group_by(year, sex) |>
-  summarise(
-    median = median(e0),
-    lower = quantile(e0, 0.025),
-    upper = quantile(e0, 0.975),
-    .groups = "drop"
-  )
+  SummariseForecast("e0", config$figspec$forecast$probs)
 
 jumpoff_life_expectancy <- observed_life_expectancy |>
   filter(year == config$forecast$jumpoff) |>
@@ -156,6 +153,11 @@ forecast_life_expectancy <- bind_rows(
 ) |>
   mutate(sex = factor(sex, levels = cnst$sexes)) |>
   arrange(sex, year)
+
+life_expectancy_paths <- filter(life_expectancy_draws, sim <= config$figspec$forecast$npaths) |>
+  bind_rows(bind_rows(lapply(seq_len(config$figspec$forecast$npaths), function(sim) {
+    jumpoff_life_expectancy |> transmute(year, sex, e0 = median, sim = sim)
+  })))
 
 stopifnot(
   all(is.finite(observed_life_expectancy$e0)),
@@ -172,6 +174,10 @@ plot_forecast_asdr <-
     data = forecast_asdr,
     aes(x = year, ymin = lower, ymax = upper, fill = sex),
     alpha = 0.2
+  ) +
+  geom_line(
+    data = asdr_paths, aes(year, asdr, colour = sex, group = interaction(sex, sim)),
+    alpha = 0.3, linewidth = 0.2
   ) +
   geom_line(
     data = observed |> filter(age %in% cnst$selected_ages, asdr > 0),
@@ -203,7 +209,7 @@ plot_forecast_asdr <-
     linetype = NULL,
     caption = paste(
       "Source: Statistics Finland, tables 12ag and 11rd; Lee-Carter forecasts.",
-      "Median and pointwise 95% prediction interval."
+      ForecastLabel(config), sep = "\n"
     )
   ) +
   MyGGplotTheme() +
@@ -215,6 +221,10 @@ plot_forecast_life_expectancy <-
     data = forecast_life_expectancy,
     aes(x = year, ymin = lower, ymax = upper, fill = sex),
     alpha = 0.2
+  ) +
+  geom_line(
+    data = life_expectancy_paths, aes(year, e0, colour = sex, group = interaction(sex, sim)),
+    alpha = 0.3, linewidth = 0.2
   ) +
   geom_line(
     data = observed_life_expectancy,
@@ -244,7 +254,7 @@ plot_forecast_life_expectancy <-
     linetype = NULL,
     caption = paste(
       "Source: Statistics Finland, tables 12ag and 11rd; Lee-Carter forecasts.",
-      "Median and pointwise 95% interval. Age 100 is the terminal open interval."
+      ForecastLabel(config), "Age 100 is the terminal open interval.", sep = "\n"
     )
   ) +
   MyGGplotTheme() +
