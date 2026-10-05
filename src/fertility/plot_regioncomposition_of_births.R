@@ -21,7 +21,7 @@ paths$input <- list(
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/fertility-descriptive-birth_share-region.svg"
+  plot = "./out/fertility-descriptive-birthshares-region.svg"
 )
 
 # global configuration
@@ -48,7 +48,8 @@ stopifnot(
   all(table(births$year) == length(cnst$regions))
 )
 
-regioncomposition <- births |>
+regioncomposition <-
+  births |>
   group_by(year) |>
   mutate(
     share = births / sum(births),
@@ -63,12 +64,12 @@ regioncomposition <- births |>
 
 plot_regioncomposition <-
   ggplot(regioncomposition, aes(x = year, y = logratio)) +
-  geom_hline(yintercept = 0, colour = "grey60", linetype = "dotted") +
+  geom_hline(yintercept = 0, colour = "grey60") +
   geom_line(linewidth = 0.4) +
   facet_wrap(~region, ncol = 4) +
   labs(
     x = "Year",
-    y = "Log(share / geometric mean share)",
+    y = "Centered log-ratios of regional birth shares",
     caption = "Source: Statistics Finland, table 12dy. Regional boundaries: 1 January 2026."
   ) +
   MyGGplotTheme()
