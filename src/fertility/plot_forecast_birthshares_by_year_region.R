@@ -1,7 +1,7 @@
 # Plot observed and forecast regional proportions of Finnish births.
 #
 # Summarise forecast draws on the proportion scale using the median and
-# pointwise 2.5th and 97.5th percentiles, with one facet per maakunta.
+# pointwise 10th and 90th percentiles, with one facet per maakunta.
 
 # Init --------------------------------------------------------------------
 
@@ -17,12 +17,12 @@ setwd(".")
 paths <- list()
 paths$input <- list(
   births = "./dat/fertility/fertility-download-births-year_region.csv",
-  forecast = "./out/fertility-forecast-birth_share-region.csv",
+  forecast = "./out/fertility-forecast-birthshares-year_region_sim.csv",
   config.yaml = "./cfg/config.yaml",
   global_objects.R = "./src/_global_objects.R"
 )
 paths$output <- list(
-  plot = "./out/fertility-forecast-birth_share-region.svg"
+  plot = "./out/fertility-forecast-birthshares-year_region_sim.svg"
 )
 
 # global configuration
@@ -48,8 +48,8 @@ forecast <- read_csv(paths$input$forecast) |>
   group_by(year, region) |>
   summarise(
     median = median(share),
-    lower = quantile(share, 0.025),
-    upper = quantile(share, 0.975),
+    lower = quantile(share, 0.1),
+    upper = quantile(share, 0.9),
     .groups = "drop"
   )
 
@@ -107,7 +107,7 @@ plot_forecast_regioncomposition <-
     colour = NULL,
     caption = paste(
       "Source: Statistics Finland, table 12dy; compositional random-walk forecasts.",
-      "Median and pointwise 95% interval; regional y-scales. Boundaries: 1 January 2026."
+      "Median and pointwise 80% interval; regional y-scales. Boundaries: 1 January 2026."
     )
   ) +
   MyGGplotTheme() +

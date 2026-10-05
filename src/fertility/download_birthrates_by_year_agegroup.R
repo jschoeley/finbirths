@@ -1,7 +1,7 @@
 # Download Finnish age-specific fertility rates by year and age of mother.
 #
 # Query Statistics Finland table 12ds. Preserve rates per 1,000 women and
-# five-year age labels for compatibility with forecast_asfrs_PPS.R.
+# five-year age labels for compatibility with forecast_birthrates_by_year_agegroup.R.
 
 # Init --------------------------------------------------------------------
 

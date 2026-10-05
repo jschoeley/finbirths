@@ -17,8 +17,8 @@ tmp/dependencies.done: src/_install_dependencies.R
 tmp/download.done: tmp/dependencies.done
 	$(R) src/mortality/download_finnish_mortality.R
 	$(R) src/population/download_finnish_population.R
-	$(R) src/fertility/download_finnish_asfrs.R
-	$(R) src/fertility/download_finnish_births.R
+	$(R) src/fertility/download_birthrates_by_year_agegroup.R
+	$(R) src/fertility/download_births_by_year_region.R
 	$(R) src/migration/download_finnish_netmigration.R
 	touch $@
 
@@ -35,11 +35,12 @@ tmp/mortality-forecast.done: tmp/download.done cfg/config.yaml
 	touch $@
 
 tmp/fertility-forecast.done: tmp/download.done cfg/config.yaml
-	$(R) src/fertility/forecast_asfrs_PPS.R
-	$(R) src/fertility/split_forecast_asfrs.R
-	$(R) src/fertility/forecast_regioncomposition_of_births.R
-	$(R) src/fertility/plot_regioncomposition_of_births.R
-	$(R) src/fertility/plot_forecast_regioncomposition_of_births.R
+	$(R) src/fertility/forecast_birthrates_by_year_agegroup.R
+	$(R) src/fertility/plot_forecast_birthrates_by_year_agegroup.R
+	$(R) src/fertility/split_forecast_birthrates_to_single_age.R
+	$(R) src/fertility/forecast_birthshares_by_year_region.R
+	$(R) src/fertility/plot_observed_birthshares_by_year_region.R
+	$(R) src/fertility/plot_forecast_birthshares_by_year_region.R
 	touch $@
 
 tmp/population-projection.done: tmp/fertility-forecast.done \

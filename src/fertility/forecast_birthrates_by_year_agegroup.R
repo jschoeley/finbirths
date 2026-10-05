@@ -10,7 +10,6 @@ library(yaml)
 library(dplyr)
 library(pfs)
 library(readr)
-library(ggplot2)
 
 # Constants ---------------------------------------------------------------
 
@@ -18,15 +17,11 @@ library(ggplot2)
 setwd(".")
 paths <- list()
 paths$input <- list(
-  global = "./src/_global_objects.R",
   asfrs_input = "./dat/fertility/fertility-download-birthrates-year_age.csv"
 )
 paths$output <- list(
-  asfrs_forecast = "./out/fertility-forecast-birthrates-year_agegroup_sim.csv",
-  asfrs_forecast_plot = "./out/fertility-forecast-birthrates-year_agegroup_sim.svg"
+  asfrs_forecast = "./out/fertility-forecast-birthrates-year_agegroup_sim.csv"
 )
-
-source(paths$input$global)
 
 config <- read_yaml("./cfg/config.yaml")
 
@@ -92,72 +87,7 @@ sim_asfrs <-
   rename(asfr = Value) |>
   mutate(sim = as.numeric(sim), h = as.numeric(h))
 
-# Plot ASFR forecasts together with observed ASFR --------------------------
-
-cat("Plot ASFR forecast.")
-
-# Prepare data for plotting
-sim_asfrs_plot <-
-  sim_asfrs |>
-  mutate(
-    year = h + config$forecast$jumpoff,
-    model = "PPS",
-    age = case_when(
-      age == 15 ~ "15 - 19",
-      age == 20 ~ "20 - 24",
-      age == 25 ~ "25 - 29",
-      age == 30 ~ "30 - 34",
-      age == 35 ~ "35 - 39",
-      age == 40 ~ "40 - 44",
-      age == 45 ~ "45 - 49"
-    )
-  ) |>
-  select(-c(h)) |>
-  relocate(year, age, model, sim, asfr)
-
-obs_asfrs <-
-  asfrs_input |>
-  mutate(model = "observed", sim = NA) |>
-  relocate(year, age, model, sim, asfr)
-
-asfrs_plot <- rbind(obs_asfrs, sim_asfrs_plot)
-
-# Plot
-plot_asfrs_forecast_obs <-
-  ggplot(asfrs_plot, aes(x = year, y = asfr)) +
-  geom_line(
-    data = subset(asfrs_plot, model == "PPS" & sim <= 250),
-    aes(group = sim),
-    alpha = 0.035
-  ) +
-  geom_point(
-    data = subset(asfrs_plot, model == "observed"),
-    size = 0.2
-  ) +
-  facet_wrap(~age, nrow = 4) +
-  geom_vline(
-    xintercept = 2025,
-    color = "darkgrey",
-    linetype = "dotted"
-  ) +
-  scale_x_continuous(
-    breaks = seq(1990, 2050, by = 10),
-    labels = seq(1990, 2050, by = 10)
-  ) +
-  labs(
-    x = "Year",
-    y = "Births per person-year",
-    caption = "Source: Statistics Finland, table 12ds; PPS forecasts using pfs (up to 250 paths shown)."
-  ) +
-  MyGGplotTheme()
-
 # Export ------------------------------------------------------------------
 
 # export results of analysis
 write_csv(sim_asfrs, file = paths$output$asfrs_forecast)
-ExportSVG(
-  plot_asfrs_forecast_obs,
-  paths$output$asfrs_forecast_plot,
-  width = config$figspec$dimensions$width,
-  height = 180
-)

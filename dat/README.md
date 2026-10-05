@@ -3,8 +3,8 @@
 ```r
 source("src/mortality/download_finnish_mortality.R")
 source("src/population/download_finnish_population.R")
-source("src/fertility/download_finnish_asfrs.R")
-source("src/fertility/download_finnish_births.R")
+source("src/fertility/download_birthrates_by_year_agegroup.R")
+source("src/fertility/download_births_by_year_region.R")
 source("src/migration/download_finnish_netmigration.R")
 ```
 
