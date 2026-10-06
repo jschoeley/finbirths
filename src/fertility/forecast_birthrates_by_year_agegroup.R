@@ -31,7 +31,7 @@ cnst <- within(list(), {
   age_groups <- c(15, 20, 25, 30, 35, 40, 45)
 })
 
-# Load Finnish ASFRs -------------------------------------------------------
+# Load Finnish ASFRs ------------------------------------------------------
 
 asfrs_input <-
   read_csv(paths$input$asfrs_input) |>
@@ -44,7 +44,18 @@ jumpoff_asfrs <-
   filter(year == config$forecast$jumpoff) |>
   pull(asfr)
 
-# Forecast ASFRs -----------------------------------------------------------
+
+# Analyse timeseries ------------------------------------------------------
+
+
+asfrs_input |>
+  split(asfrs_input$age) |>
+  lapply(function (x) as.ts(x$asfr)) %>%
+  do.call('ts.union', .) |>
+  pacf(lag.max = 4)
+
+
+# Forecast ASFRs ----------------------------------------------------------
 
 cat("Forecast ASFRs.\n")
 
