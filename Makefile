@@ -34,13 +34,16 @@ tmp/mortality-forecast.done: tmp/download.done cfg/config.yaml
 	$(R) src/mortality/plot_forecast_asdr.R
 	touch $@
 
-tmp/fertility-forecast.done: tmp/download.done cfg/config.yaml
+tmp/fertility-forecast.done: tmp/download.done cfg/config.yaml \
+	src/fertility/analyse_birthrates_by_year_agegroup.Rmd \
+	src/_global_objects.R
 	$(R) src/fertility/forecast_birthrates_by_year_agegroup.R
 	$(R) src/fertility/plot_forecast_birthrates_by_year_agegroup.R
 	$(R) src/fertility/split_forecast_birthrates_to_single_age.R
 	$(R) src/fertility/forecast_birthshares_by_year_region.R
 	$(R) src/fertility/plot_observed_birthshares_by_year_region.R
 	$(R) src/fertility/plot_forecast_birthshares_by_year_region.R
+	$(R) -e 'rmarkdown::render("src/fertility/analyse_birthrates_by_year_agegroup.Rmd", output_file = "fertility-diagnostic-birthrates-year_agegroup.pdf", output_dir = "out", knit_root_dir = getwd(), intermediates_dir = "tmp")'
 	touch $@
 
 tmp/population-projection.done: tmp/fertility-forecast.done \

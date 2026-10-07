@@ -44,17 +44,6 @@ jumpoff_asfrs <-
   filter(year == config$forecast$jumpoff) |>
   pull(asfr)
 
-
-# Analyse timeseries ------------------------------------------------------
-
-
-asfrs_input |>
-  split(asfrs_input$age) |>
-  lapply(function (x) as.ts(x$asfr)) %>%
-  do.call('ts.union', .) |>
-  pacf(lag.max = 4)
-
-
 # Forecast ASFRs ----------------------------------------------------------
 
 cat("Forecast ASFRs.\n")

@@ -1,0 +1,528 @@
+---
+title: "Finnish fertility: diagnosing stochastic error structure"
+output:
+  pdf_document:
+    latex_engine: xelatex
+    toc: true
+    number_sections: true
+    fig_caption: false
+documentclass: scrartcl
+papersize: a4
+fontsize: 10pt
+geometry: margin=20mm
+header-includes:
+  - \usepackage{float}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, message = FALSE, error = FALSE,
+  fig.width = 6.7, fig.height = 8, fig.pos = "H", dev = "cairo_pdf"
+)
+
+library(yaml)
+library(dplyr)
+library(readr)
+library(ggplot2)
+
+# Constants ---------------------------------------------------------------
+
+paths <- list()
+paths$input <- list(
+  asfrs_input = "./dat/fertility/fertility-download-birthrates-year_age.csv",
+  config.yaml = "./cfg/config.yaml",
+  global_objects.R = "./src/_global_objects.R"
+)
+config <- read_yaml(paths$input$config.yaml)
+source(paths$input$global_objects.R)
+cnst <- within(list(), {
+  age_groups <- seq(15, 45, 5)
+  age_labels <- paste(age_groups, age_groups + 4, sep = " - ")
+  asfr_scaler <- 1e-3
+  lag_max <- 8
+  rolling_window <- 10
+  initial_training <- 20
+  color <- config$figspec$colors$forecast$median
+  orders <- list(
+    "RW + drift" = c(0, 0, 0),
+    "AR(1) increments" = c(1, 0, 0),
+    "AR(2) increments" = c(2, 0, 0),
+    "MA(1) increments" = c(0, 0, 1),
+    "ARMA(1,1) increments" = c(1, 0, 1)
+  )
+})
+
+# Load complete, ordered annual series ------------------------------------
+
+asfrs_input <- read_csv(paths$input$asfrs_input, show_col_types = FALSE) |>
+  filter(year <= config$forecast$jumpoff) |>
+  mutate(asfr = asfr * cnst$asfr_scaler)
+years <- sort(unique(asfrs_input$year))
+stopifnot(
+  !anyNA(asfrs_input),
+  !anyDuplicated(asfrs_input[c("year", "age")]),
+  setequal(asfrs_input$age, cnst$age_labels),
+  all(diff(years) == 1),
+  max(years) == config$forecast$jumpoff,
+  nrow(asfrs_input) == length(years) * length(cnst$age_labels),
+  all(is.finite(asfrs_input$asfr)),
+  all(asfrs_input$asfr > 0),
+  length(years) > cnst$initial_training + 2
+)
+asfrs_input <- asfrs_input |>
+  arrange(match(age, cnst$age_labels), year)
+rates <- matrix(
+  asfrs_input$asfr, nrow = length(years),
+  dimnames = list(years, cnst$age_labels)
+)
+log_rates <- log(rates)
+increments <- diff(log_rates)
+series <- list(
+  "Log ASFR" = log_rates,
+  "First difference" = increments,
+  "Second difference" = diff(log_rates, differences = 2)
+)
+
+
+LongSeries <- function(x, time = as.integer(rownames(x))) {
+  data.frame(
+    year = rep(time, ncol(x)),
+    age = factor(rep(colnames(x), each = nrow(x)), cnst$age_labels),
+    value = as.vector(x)
+  )
+}
+
+TimePlot <- function(x, title, subtitle, y_label) {
+  ggplot(LongSeries(x), aes(year, value)) +
+    geom_hline(yintercept = 0, color = "grey75", linewidth = .3) +
+    geom_line(color = cnst$color) +
+    geom_point(color = cnst$color, size = .8) +
+    facet_wrap(~age, ncol = 2, scales = "free_y") +
+    labs(title = title, subtitle = subtitle, x = "Year", y = y_label)
+}
+
+DependenceData <- function(x, stage) {
+  bind_rows(lapply(seq_len(ncol(x)), function(j) {
+    bind_rows(lapply(c("ACF", "PACF"), function(kind) {
+      estimate <- if (kind == "ACF") {
+        acf(x[, j], lag.max = cnst$lag_max, plot = FALSE)$acf[-1]
+      } else {
+        pacf(x[, j], lag.max = cnst$lag_max, plot = FALSE)$acf
+      }
+      data.frame(
+        age = factor(colnames(x)[j], colnames(x)),
+        kind = kind, lag = seq_along(estimate), value = as.vector(estimate),
+        bound = 1.96 / sqrt(nrow(x)), stage = stage
+      )
+    }))
+  }))
+}
+
+DependencePlot <- function(data, title, subtitle) {
+  ggplot(data, aes(lag, value)) +
+    geom_hline(yintercept = 0, color = "grey65") +
+    geom_hline(aes(yintercept = bound), linetype = 2, color = "grey60") +
+    geom_hline(aes(yintercept = -bound), linetype = 2, color = "grey60") +
+    geom_segment(aes(xend = lag, yend = 0), color = cnst$color) +
+    facet_grid(age ~ kind) +
+    scale_x_continuous(breaks = seq(2, cnst$lag_max, 2)) +
+    coord_cartesian(ylim = c(-1, 1)) +
+    labs(title = title, subtitle = subtitle, x = "Lag (years)", y = "Correlation")
+}
+
+CorrelationData <- function(x) {
+  bind_rows(lapply(0:2, function(lag) {
+    n <- nrow(x)
+    correlation <- cor(x[(lag + 1):n, ], x[1:(n - lag), ])
+    data <- expand.grid(current = colnames(x), earlier = colnames(x))
+    data$value <- as.vector(correlation)
+    data$lag <- paste("Lag", lag)
+    data
+  }))
+}
+
+CorrelationPlot <- function(x, title) {
+  ggplot(CorrelationData(x), aes(earlier, current, fill = value)) +
+    geom_tile() +
+    geom_text(aes(label = sprintf("%.2f", value)), size = 2.5) +
+    facet_wrap(~lag, ncol = 1) +
+    scale_fill_gradient2(
+      low = config$figspec$colors$relative_change$decrease,
+      mid = "white", high = config$figspec$colors$relative_change$increase,
+      limits = c(-1, 1)
+    ) +
+    coord_equal() +
+    labs(
+      title = title,
+      subtitle = "Corr(row age at t, column age at t - lag); unadjusted for other ages or trends.",
+      x = "Age group at earlier year", y = "Age group at current year", fill = "r"
+    )
+}
+
+
+theme_set(Reduce(`+`, MyGGplotTheme()))
+```
+
+\newpage
+
+# Purpose and interpretation
+
+This report uses all observed annual ASFRs from **`r min(years)`–`r max(years)`**(`r length(years)` years), through the configured forecast jump-off, for seven five-year age groups. Source: Statistics Finland, **StatFin table 12ds**. The downloaded rates are converted from births per 1,000 women to births per woman.
+
+The diagnostic scale matches the pinned `pfs::SampleRandomWalkASFRs()` sampler: it adds a multivariate Gaussian random walk to the central **log-ASFR** trajectory. Annual innovations are independent over time, but correlated across age groups. For a random walk with constant drift, first differences should be serially uncorrelated. Persistent annual changes suggest integrated AR/MA errors or a smooth latent-trend model.
+
+**These are observed rates, not residuals from a fitted historical postponement trajectory.** Differencing removes levels, not changing deterministic trends. Persistence may represent postponement or structural change rather than noise. A model of historical log-rate increments is therefore a diagnostic benchmark, not a direct estimate of errors around the PPS trajectory.
+
+Dashed ACF/PACF limits are approximate **pointwise white-noise references**, $\pm 1.96 / \sqrt{n}$. They are not simultaneous confidence bands or valid significance tests on nonstationary levels. With only a few decades of annual data, model complexity should remain modest.
+
+\newpage
+
+# Observed rates and transformations
+
+## Observed rates
+
+```{r observed-rates, fig.height=8}
+TimePlot(rates, "Observed age-specific fertility rates",
+                 "Raw rates provide context; stochastic diagnostics below use natural logs.",
+                 "Births per woman")
+```
+
+\newpage
+
+## Log ASFR
+
+```{r log-rates}
+TimePlot(series[["Log ASFR"]], "Log ASFR",
+         "Differences are assigned to their ending year; each panel has its own y scale.",
+         "Log ASFR")
+```
+
+\newpage
+
+### Temporal dependence: log ASFR
+
+```{r log-rates-dependence}
+DependencePlot(DependenceData(series[["Log ASFR"]], "Log ASFR"),
+               "Log ASFR - temporal dependence",
+               "Dashed limits: +/- 1.96 / sqrt(n); descriptive, pointwise white-noise reference.")
+```
+
+\newpage
+
+## First difference
+
+```{r first-differences}
+TimePlot(series[["First difference"]], "First difference",
+         "Differences are assigned to their ending year; each panel has its own y scale.",
+         "First difference")
+```
+
+\newpage
+
+### Temporal dependence: first difference
+
+```{r first-differences-dependence}
+DependencePlot(DependenceData(series[["First difference"]], "First difference"),
+               "First difference - temporal dependence",
+               "Dashed limits: +/- 1.96 / sqrt(n); descriptive, pointwise white-noise reference.")
+```
+
+\newpage
+
+## Second difference
+
+```{r second-differences}
+TimePlot(series[["Second difference"]], "Second difference",
+         "Differences are assigned to their ending year; each panel has its own y scale.",
+         "Second difference")
+```
+
+\newpage
+
+### Temporal dependence: second difference
+
+```{r second-differences-dependence}
+DependencePlot(DependenceData(series[["Second difference"]], "Second difference"),
+               "Second difference - temporal dependence",
+               "Dashed limits: +/- 1.96 / sqrt(n); descriptive, pointwise white-noise reference.")
+```
+
+\newpage
+
+# Cross-age dependence
+
+```{r cross-age-increments, fig.height=8.5}
+CorrelationPlot(increments, "Cross-age dependence of log increments")
+```
+
+\newpage
+
+# Common factors
+
+## Explained variance
+
+```{r pca, include=FALSE}
+# Standardizing prevents high-variance age groups from dominating the PCA.
+pca <- prcomp(increments, center = TRUE, scale. = TRUE)
+variance <- pca$sdev^2 / sum(pca$sdev^2)
+```
+
+```{r pca-variance, fig.height=3.2}
+ggplot(data.frame(component = seq_along(variance), share = variance),
+               aes(component, share)) +
+          geom_col(fill = cnst$color) +
+          geom_line(aes(y = cumsum(share))) + geom_point(aes(y = cumsum(share))) +
+          scale_y_continuous(labels = scales::label_percent()) +
+          labs(title = "Common factors in standardized log increments",
+               subtitle = "Bars: individual variance share; line: cumulative share. PCA ignores temporal dependence.",
+               x = "Principal component", y = "Explained variance")
+```
+
+## Age loadings
+
+```{r loadings, include=FALSE}
+loadings <- data.frame(
+  age = factor(rep(cnst$age_labels, 2), cnst$age_labels),
+  component = rep(c("PC1", "PC2"), each = ncol(increments)),
+  value = as.vector(pca$rotation[, 1:2])
+)
+```
+
+```{r pca-loadings, fig.height=3.2}
+ggplot(loadings, aes(age, value, group = component)) +
+          geom_hline(yintercept = 0, color = "grey70") +
+          geom_line(color = cnst$color) + geom_point(color = cnst$color) +
+          facet_wrap(~component, ncol = 1) +
+          labs(title = "Age loadings of the first two common factors",
+               subtitle = "Same-sign loadings indicate shared movements; opposite signs indicate redistribution. Signs are arbitrary.",
+               x = "Age group", y = "Loading")
+```
+
+\newpage
+
+## Factor scores
+
+```{r factor-scores-data, include=FALSE}
+factor_data <- bind_rows(lapply(1:2, function(j) {
+  data.frame(year = years[-1], component = paste0("PC", j), value = pca$x[, j])
+}))
+```
+
+```{r factor-scores, fig.height=3.2}
+ggplot(factor_data, aes(year, value)) +
+          geom_hline(yintercept = 0, color = "grey70") +
+          geom_line(color = cnst$color) + facet_wrap(~component, ncol = 1) +
+          labs(title = "Common-factor scores over time", subtitle = "Persistent common changes motivate temporally dependent factor errors.",
+               x = "Year", y = "Score")
+```
+
+## Factor autocorrelation
+
+```{r factor-dependence, fig.height=3.2}
+factor_dependence <- DependenceData(pca$x[, 1:2], "Factors")
+DependencePlot(factor_dependence, "Temporal dependence of common factors",
+                      "ACF/PACF of PC1 and PC2 scores from standardized increments.")
+```
+
+\newpage
+
+# Increment variability and distribution
+
+## Rolling mean and standard deviation
+
+```{r rolling-statistics, include=FALSE}
+rolling <- bind_rows(lapply(seq_len(ncol(increments)), function(j) {
+  bind_rows(lapply(cnst$rolling_window:nrow(increments), function(end) {
+    x <- increments[(end - cnst$rolling_window + 1):end, j]
+    data.frame(year = years[end + 1], age = factor(cnst$age_labels[j], cnst$age_labels),
+               statistic = c("Mean", "SD"), value = c(mean(x), sd(x)))
+  }))
+}))
+```
+
+```{r rolling-increments, fig.height=8}
+ggplot(rolling, aes(year, value)) +
+          geom_line(color = cnst$color) + facet_grid(age ~ statistic, scales = "free_y") +
+          labs(title = "Rolling mean and variability of log increments",
+               subtitle = "Trailing 10-year windows; overlapping windows are strongly dependent. Changing means confound error estimation.",
+               x = "Window ending year", y = "Log-rate change")
+```
+
+\newpage
+
+## Gaussianity of increments
+
+```{r increment-qq, fig.height=8}
+ggplot(LongSeries(scale(increments)), aes(sample = value)) +
+          stat_qq(color = cnst$color, size = 1) + stat_qq_line() +
+          facet_wrap(~age, ncol = 2) +
+          labs(title = "Gaussian increment assumption",
+               subtitle = "Centered, standardized increments; tails and outliers may also reflect changing drift or variance.",
+               x = "Standard normal quantile", y = "Observed quantile")
+```
+
+\newpage
+
+# Candidate temporal structures
+
+All candidates model **the same first-differenced log series**, estimate a mean, and use maximum likelihood:
+
+- **RW + drift:** independent log increments around a constant mean.
+- **AR(1)** and **AR(2) increments:** persistent or oscillating annual changes.
+- **MA(1) increments:** short-lived dependence between neighboring changes.
+- **ARMA(1,1) increments:** combined autoregressive and moving-average dependence.
+
+These are marginal age-specific models. Cross-age dependence is checked after filtering; no full seven-age VAR is fitted.
+
+## Small-sample information criterion
+
+```{r increment-models, include=FALSE}
+# All likelihoods use the same first-differenced data and estimate a mean.
+# Comparing AIC across different differencing orders would not be valid here.
+FitIncrementModel <- function(x, order) {
+  fit <- arima(x, order = order, include.mean = TRUE, method = "ML")
+  stopifnot(fit$code == 0)
+  fit
+}
+
+fits <- lapply(seq_len(ncol(increments)), function(j) {
+  lapply(cnst$orders, function(order) FitIncrementModel(increments[, j], order))
+})
+model_summary <- bind_rows(lapply(seq_along(fits), function(j) {
+  bind_rows(lapply(names(cnst$orders), function(model) {
+    fit <- fits[[j]][[model]]
+    n <- nrow(increments)
+    k <- length(coef(fit)) + 1 # include innovation variance
+    errors <- vapply(cnst$initial_training:(n - 1), function(end) {
+      training_fit <- FitIncrementModel(increments[1:end, j], cnst$orders[[model]])
+      increments[end + 1, j] - as.numeric(predict(training_fit, n.ahead = 1)$pred)
+    }, numeric(1))
+    data.frame(
+      age = factor(cnst$age_labels[j], cnst$age_labels), model = model,
+      aicc = fit$aic + 2 * k * (k + 1) / (n - k - 1),
+      rmse = sqrt(mean(errors^2))
+    )
+  }))
+})) |>
+  group_by(age) |>
+  mutate(delta_aicc = aicc - min(aicc), relative_rmse = rmse / rmse[model == "RW + drift"]) |>
+  ungroup()
+best_models <- model_summary |>
+  group_by(age) |>
+  slice_min(aicc, n = 1, with_ties = FALSE) |>
+  ungroup()
+residuals <- sapply(seq_along(fits), function(j) {
+  as.numeric(residuals(fits[[j]][[best_models$model[j]]]))
+})
+dimnames(residuals) <- dimnames(increments)
+standardized_residuals <- scale(residuals)
+whiteness <- bind_rows(lapply(seq_along(fits), function(j) {
+  model <- best_models$model[j]
+  order <- cnst$orders[[model]]
+  data.frame(
+    age = cnst$age_labels[j], model = model,
+    p_value = Box.test(residuals[, j], lag = cnst$lag_max,
+                      type = "Ljung-Box", fitdf = order[1] + order[3])$p.value
+  )
+}))
+```
+
+```{r model-aicc, fig.height=6}
+ggplot(model_summary, aes(delta_aicc, model)) +
+          geom_point(color = cnst$color) + geom_vline(xintercept = 2, linetype = 2) +
+          facet_wrap(~age, ncol = 2) +
+          labs(title = "Candidate temporal structures: within-age AICc",
+               subtitle = "ML fits to identical log increments, each with an estimated mean. Lower is better; differences < 2 are weak evidence.",
+               x = "AICc minus age-specific minimum", y = NULL)
+```
+
+\newpage
+
+## Expanding-window prediction
+
+```{r model-prediction, fig.height=8}
+ggplot(model_summary, aes(relative_rmse, model)) +
+          geom_point(color = cnst$color) + geom_vline(xintercept = 1, linetype = 2) +
+          facet_wrap(~age, ncol = 2) +
+          labs(title = "Expanding-window one-year prediction check",
+               subtitle = sprintf("Refit after each year, starting with %d increments; %d held-out predictions per age. No future data in fits.",
+                                  cnst$initial_training, nrow(increments) - cnst$initial_training),
+               x = "Increment RMSE / random-walk-with-drift RMSE", y = NULL,
+               caption = "Values < 1 outperform RW + drift. This evaluates historical rate prediction, not errors around the PPS trajectory.")
+```
+
+\newpage
+
+## Comparison table
+
+```{r model-comparison-table}
+knitr::kable(
+  model_summary |> select(age, model, delta_aicc, relative_rmse),
+  col.names = c("Age group", "Increment model", "Delta AICc", "Relative RMSE"),
+  digits = 3, booktabs = TRUE, longtable = TRUE, row.names = FALSE
+)
+```
+
+\newpage
+
+# Residual diagnostics
+
+## Filtered innovations
+
+```{r filtered-innovations, fig.height=8}
+TimePlot(standardized_residuals, "Residuals from age-specific AICc-selected models",
+                 "In-sample standardized one-step innovations; selection uncertainty is not accounted for.",
+                 "Standardized residual")
+```
+
+\newpage
+
+## Remaining serial dependence
+
+```{r residual-dependence, fig.height=8}
+DependencePlot(DependenceData(residuals, "Residuals"),
+                      "Remaining serial dependence after fitting",
+                      "Pointwise reference bands do not account for parameter estimation or model selection.")
+```
+
+\newpage
+
+## Remaining cross-age dependence
+
+```{r residual-cross-age, fig.height=8.5}
+CorrelationPlot(residuals, "Cross-age dependence after temporal filtering")
+```
+
+\newpage
+
+## Volatility dependence
+
+```{r squared-residual-dependence, fig.height=8}
+DependencePlot(DependenceData(standardized_residuals^2, "Squared residuals"),
+                      "Dependence in squared filtered residuals",
+                      "Persistent squared innovations suggest clustered volatility; isolated outliers can dominate this short sample.")
+```
+
+\newpage
+
+## Gaussianity after temporal filtering
+
+```{r residual-qq, fig.height=8}
+ggplot(LongSeries(standardized_residuals), aes(sample = value)) +
+          stat_qq(color = cnst$color, size = 1) + stat_qq_line() + facet_wrap(~age, ncol = 2) +
+          labs(title = "Gaussianity after temporal filtering",
+               subtitle = "Compare with the increment QQ plots; isolated outliers and tail departures require caution.",
+               x = "Standard normal quantile", y = "Standardized residual quantile")
+```
+
+\newpage
+
+## Residual whiteness checks
+
+```{r residual-whiteness-table}
+knitr::kable(
+  whiteness, col.names = c("Age group", "AICc-selected model", "Ljung-Box p-value"),
+  digits = 3, booktabs = TRUE, row.names = FALSE
+)
+```
+

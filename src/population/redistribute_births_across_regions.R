@@ -15,7 +15,7 @@ setwd(".")
 paths <- list()
 paths$input <- list(
   births = "./out/fertility-projection-births-maternal_age.csv",
-  shares = "./out/fertility-forecast-birth_share-region.csv",
+  shares = "./out/fertility-forecast-birthshares-year_region_sim.csv",
   config.yaml = "./cfg/config.yaml"
 )
 paths$output <- list(

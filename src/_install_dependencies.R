@@ -15,6 +15,8 @@ cran <- c(
   "readr",
   "ggplot2",
   "svglite",
+  "knitr",
+  "rmarkdown",
   "sf",
   "scales",
   "pxweb",
