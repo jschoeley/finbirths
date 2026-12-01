@@ -11,9 +11,13 @@ pvt/
 # RStudio
 .Rproj.user/
 
-# cached Rmarkdown
+# cached Rmarkdown / Quarto
 *_cache
+.quarto/
 
 # VScode ---------------------------------------------------------------
 
 .vscode
+
+/.quarto/
+**/*.quarto_ipynb
