@@ -8,6 +8,7 @@ options(repos = repo)
 
 # define packages to install from cran-like repositories
 cran <- c(
+  "languageserver",
   "qs2",
   "yaml",
   "dplyr",
